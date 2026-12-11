@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Cetak nota ---- */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  /* Sembunyikan seluruh aplikasi, sisakan hanya portal nota */
+  body > *:not(.nota-portal) {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .nota-portal {
+    position: static !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+  .nota-portal .nota-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .nota-paper {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+  .nota-paper tr,
+  .nota-paper .avoid-break {
+    break-inside: avoid;
+  }
+}
