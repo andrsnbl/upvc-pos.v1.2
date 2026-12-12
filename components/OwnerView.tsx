@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { formatRp } from "@/lib/format";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth";
+import { backupFileName, buildBackup, parseBackup } from "@/lib/backup";
 import type { CrudEntity, Sale } from "@/lib/types";
 import CrudModal from "./CrudModal";
 import NotaModal from "./NotaModal";
@@ -37,9 +38,10 @@ function Icon({ d, className = "w-4 h-4" }: { d: string; className?: string }) {
 export default function OwnerView() {
   const {
     db, deleteEntity, markSaleAsPaid, deleteSale, saveSettings, resetDemo,
-    showToast, changeOwnerPassword, logoutOwner,
+    restoreBackup, showToast, changeOwnerPassword, logoutOwner,
   } = useStore();
 
+  const backupInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("products");
   const [crud, setCrud] = useState<{ entity: CrudEntity; id: string | null } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -121,6 +123,35 @@ export default function OwnerView() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     showToast("File CSV rekap penjualan berhasil diunduh!");
+  }
+
+  function downloadBackup() {
+    const blob = new Blob([buildBackup(db)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = backupFileName();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast("Cadangan data berhasil diunduh. Simpan di tempat yang aman.");
+  }
+
+  async function onPickBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // izinkan memilih berkas yang sama lagi
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      showToast("Berkas terlalu besar untuk berkas cadangan.", 6000);
+      return;
+    }
+    const result = parseBackup(await file.text());
+    if (!result.ok) {
+      showToast("Gagal memulihkan: " + result.error, 6000);
+      return;
+    }
+    restoreBackup(result.db);
   }
 
   function submitSettings(e: React.FormEvent) {
@@ -465,12 +496,32 @@ export default function OwnerView() {
 
               <section className={`${card} p-5 sm:p-6 space-y-3`}>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Data</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Kembalikan master data dan riwayat penjualan ke data contoh bawaan.</p>
+                  <h3 className="text-base font-bold text-slate-900">Data &amp; Cadangan</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Data tersimpan hanya di browser ini. Unduh cadangan secara berkala (misalnya setiap akhir hari) agar riwayat penjualan tidak hilang jika data browser terhapus.
+                  </p>
                 </div>
-                <button type="button" onClick={resetDemo} className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
-                  Kembalikan Data Contoh
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={downloadBackup} className={btnPrimary}>
+                    Unduh Cadangan (JSON)
+                  </button>
+                  <button type="button" onClick={() => backupInputRef.current?.click()} className={btnGhost}>
+                    Pulihkan dari Cadangan…
+                  </button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={onPickBackup}
+                    className="hidden"
+                  />
+                </div>
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <p className="text-xs text-slate-500">Kembalikan master data dan riwayat penjualan ke data contoh bawaan.</p>
+                  <button type="button" onClick={resetDemo} className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+                    Kembalikan Data Contoh
+                  </button>
+                </div>
               </section>
             </div>
           </div>

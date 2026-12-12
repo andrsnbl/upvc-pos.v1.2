@@ -70,10 +70,11 @@ interface StoreCtx {
       Partial<Pick<Settings, "storeAddress" | "storePhone">>
   ) => void;
   resetDemo: () => void;
+  restoreBackup: (next: Database) => void;
 
   // UI helpers
   toast: string | null;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, ms?: number) => void;
   confirm: ConfirmState | null;
   openConfirm: (title: string, message: string, onYes: () => void) => void;
   closeConfirm: () => void;
@@ -87,22 +88,41 @@ export function useStore(): StoreCtx {
   return c;
 }
 
-function loadDatabase(): Database {
+// Simpan salinan data yang tidak bisa dibaca agar tidak tertimpa data contoh
+// pada penyimpanan berikutnya (masih bisa dipulihkan manual lewat devtools).
+function stashUnreadable(raw: string) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    localStorage.setItem(`${STORAGE_KEY}_rusak_${Date.now()}`, raw);
+  } catch {
+    /* abaikan */
+  }
+}
+
+function loadDatabase(): Database {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.products && parsed.colors && parsed.glass && parsed.addons) {
+      if (
+        parsed &&
+        Array.isArray(parsed.products) &&
+        Array.isArray(parsed.colors) &&
+        Array.isArray(parsed.glass) &&
+        Array.isArray(parsed.addons)
+      ) {
         return {
           ...cloneDefault(),
           ...parsed,
           settings: { ...cloneDefault().settings, ...(parsed.settings || {}) },
-          sales: parsed.sales || [],
+          sales: Array.isArray(parsed.sales) ? parsed.sales : [],
         };
       }
+      stashUnreadable(raw);
     }
   } catch (e) {
     console.warn("Fallback ke default data:", e);
+    if (raw) stashUnreadable(raw);
   }
   return cloneDefault();
 }
@@ -133,21 +153,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
+  const showToast = useCallback((msg: string, ms = 3000) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
+  }, []);
+
+  // Isi terakhir yang kita tulis / terima dari penyimpanan (cegah tulis ulang
+  // yang sama dan saling-balas antar-tab).
+  const lastSaved = useRef<string | null>(null);
+  const saveFailed = useRef(false);
+
   // Simpan setiap perubahan setelah hidrasi
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      const json = JSON.stringify(db);
+      if (json === lastSaved.current) return;
+      localStorage.setItem(STORAGE_KEY, json);
+      lastSaved.current = json;
+      saveFailed.current = false;
     } catch (e) {
       console.warn("Gagal menyimpan ke localStorage:", e);
+      if (!saveFailed.current) {
+        saveFailed.current = true;
+        showToast(
+          "PERINGATAN: data gagal disimpan di browser (penyimpanan penuh/diblokir). Segera unduh cadangan di Panel Owner → Pengaturan.",
+          9000
+        );
+      }
     }
-  }, [db, hydrated]);
+  }, [db, hydrated, showToast]);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3000);
-  }, []);
+  // Sinkron antar-tab/jendela: perubahan dari tab lain dimuat ke tab ini,
+  // sehingga tab yang lama terbuka tidak menimpa data terbaru dengan data usang.
+  useEffect(() => {
+    if (!hydrated) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage || e.key !== STORAGE_KEY) return;
+      if (e.newValue === null || e.newValue === lastSaved.current) return;
+      lastSaved.current = e.newValue;
+      setDb(loadDatabase());
+      showToast("Data diperbarui dari tab/jendela lain.");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [hydrated, showToast]);
 
   const requestSwitchMode = useCallback(
     (m: Mode) => {
@@ -307,13 +358,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const resetDemo = useCallback(() => {
     openConfirm(
       "Kembalikan Data Contoh",
-      "Semua master data dan riwayat penjualan akan diganti dengan data contoh bawaan. Kata sandi Owner tidak berubah. Lanjutkan?",
+      "Semua master data dan riwayat penjualan akan diganti dengan data contoh bawaan. Kata sandi Owner tidak berubah. Disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
       () => {
         setDb(cloneDefault());
         showToast("Data dikembalikan ke data contoh bawaan.");
       }
     );
   }, [openConfirm, showToast]);
+
+  const restoreBackup = useCallback(
+    (next: Database) => {
+      openConfirm(
+        "Pulihkan dari Cadangan",
+        `Master data dan ${db.sales.length} transaksi saat ini akan diganti dengan isi cadangan (${next.sales.length} transaksi). Kata sandi Owner tidak berubah. Lanjutkan?`,
+        () => {
+          setDb(next);
+          showToast("Data berhasil dipulihkan dari cadangan.");
+        }
+      );
+    },
+    [db.sales.length, openConfirm, showToast]
+  );
 
   const value = useMemo<StoreCtx>(
     () => ({
@@ -336,6 +401,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteSale,
       saveSettings,
       resetDemo,
+      restoreBackup,
       toast,
       showToast,
       confirm,
@@ -346,8 +412,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       hydrated, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
       loginOpen, loginOwner, setupOwner, changeOwnerPassword, logoutOwner,
       saveEntity, deleteEntity, addSale, markSaleAsPaid,
-      deleteSale, saveSettings, resetDemo, toast, showToast, confirm,
-      openConfirm, closeConfirm,
+      deleteSale, saveSettings, resetDemo, restoreBackup, toast, showToast,
+      confirm, openConfirm, closeConfirm,
     ]
   );
 

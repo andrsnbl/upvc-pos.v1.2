@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { calculate } from "@/lib/calc";
 import { copyText, formatRp } from "@/lib/format";
+import { nextInvoiceId } from "@/lib/invoice";
 import type { CartItem, Sale, SaleStatus } from "@/lib/types";
 import NotaModal from "./NotaModal";
 
@@ -171,7 +172,7 @@ export default function KasirView() {
       return;
     }
 
-    const sale = buildSale("INV-" + Math.floor(10000 + Math.random() * 90000), name);
+    const sale = buildSale(nextInvoiceId(db.sales), name);
 
     addSale(sale);
     setCart([]);
