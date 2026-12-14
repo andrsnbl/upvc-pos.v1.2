@@ -1,0 +1,172 @@
+# Deploy uPVC Master POS: Supabase + Vercel
+
+Panduan ini membuat aplikasi memakai **database Supabase** (data dipakai bersama semua
+perangkat) dan di-host di **Vercel**. Untuk deploy ke VPS tanpa database, lihat `DEPLOY.md`.
+
+## Cara kerjanya
+
+| Pihak | Boleh | Tidak boleh |
+|---|---|---|
+| **Kasir** (tanpa login) | Membaca harga & master data, membuat transaksi (nomor nota dibuat server) | Membaca riwayat transaksi, mengubah harga, menghapus apa pun |
+| **Owner** (login Supabase Auth) | Semuanya: master data, riwayat, pengaturan, cadangan | n/a |
+
+Aturan itu dijaga **di database (RLS)**, bukan di tampilan. Kunci `anon` yang ada di browser
+memang publik dan tidak berbahaya selama RLS aktif (migrasi sudah mengaktifkannya).
+
+Bila tiga variabel lingkungan Supabase kosong, aplikasi otomatis memakai mode lama
+(localStorage). Jadi pengembangan lokal tanpa Supabase tetap bisa.
+
+---
+
+## Bagian A. Siapkan Supabase (±15 menit)
+
+### A1. Buat proyek baru khusus POS
+1. Masuk ke <https://supabase.com/dashboard> > **New project**.
+2. Nama bebas (mis. `upvc-pos`), pilih region terdekat (**Southeast Asia (Singapore)**),
+   buat **Database Password** yang kuat dan simpan di pengelola kata sandi.
+3. Tunggu proyek berstatus aktif (1–2 menit).
+
+> Sebaiknya jangan memakai proyek lain (mis. situs portofolio): kunci API dan akun Auth-nya
+> akan ikut tercampur.
+
+### A2. Jalankan skema
+1. Menu **SQL Editor** > **New query**.
+2. Buka file `supabase/migrations/20261214000000_init_pos.sql` di repo, salin **seluruh isinya**,
+   tempel, klik **Run**. Harus muncul `Success`.
+3. Query baru lagi: salin isi `supabase/seed.sql` (harga & produk contoh), **Run**.
+   Ubah harga sesuai toko Anda nanti lewat Panel Owner.
+
+Hasil: tabel `settings, products, colors, glass, addons, sales, owners`, fungsi `create_sale`,
+`replace_all_data`, `is_owner`, dan seluruh kebijakan RLS.
+
+### A3. Buat akun Owner
+1. **Authentication** > **Users** > **Add user** > **Create new user**.
+2. Isi email dan kata sandi Owner, centang **Auto Confirm User**. Catat emailnya.
+3. **Authentication** > **Sign In / Providers** (atau **Settings**) > matikan
+   **Allow new users to sign up**. Ini penting: supaya orang lain tidak bisa mendaftar akun.
+4. Daftarkan akun itu sebagai owner. Di **SQL Editor** jalankan (ganti emailnya):
+
+```sql
+insert into public.owners (user_id)
+select id from auth.users where email = 'owner@tokoanda.id';
+```
+
+Harus tertulis `1 row` (bila 0, email salah ketik).
+
+> Akun yang ada di Auth tetapi **tidak** ada di tabel `owners` tidak punya akses apa pun ke data.
+
+### A4. Ambil URL dan kunci API
+**Project Settings** > **API** (atau tombol **Connect**):
+- **Project URL**: `https://xxxx.supabase.co`
+- **anon / publishable key**: dipakai di aplikasi.
+
+**Jangan** pernah memasukkan kunci `service_role` atau `secret` ke aplikasi atau Vercel.
+
+---
+
+## Bagian B. Coba di komputer sendiri (opsional, disarankan)
+
+```bash
+git clone https://github.com/andrsnbl/upvc-pos.v1.2.git
+cd upvc-pos.v1.2
+cp .env.example .env.local      # isi 3 nilai dari Bagian A
+npm ci
+npm run dev                     # buka http://localhost:3000
+```
+
+Cek cepat: kalkulator menampilkan produk dari database; klik **Owner** dan masuk dengan
+email di `NEXT_PUBLIC_OWNER_EMAIL` + kata sandi dari A3.
+
+---
+
+## Bagian C. Deploy ke Vercel (±10 menit)
+
+1. <https://vercel.com> > **Add New…** > **Project** > hubungkan akun GitHub > pilih repo
+   `upvc-pos.v1.2` > **Import**.
+2. **Framework Preset** otomatis *Next.js*. Biarkan Build Command dan Output Directory default.
+3. Buka bagian **Environment Variables**, tambahkan tiga variabel (untuk Production, Preview,
+   dan Development):
+
+| Name | Value |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL dari A4 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key dari A4 |
+| `NEXT_PUBLIC_OWNER_EMAIL` | email Owner dari A3 |
+
+4. Klik **Deploy**. Selesai dalam ±1–2 menit; Vercel memberi alamat `https://nama-proyek.vercel.app`.
+5. (Opsional) **Settings** > **Domains** untuk memakai domain sendiri.
+
+**Penting:** nilai `NEXT_PUBLIC_*` ditanam saat *build*. Bila Anda mengubahnya di Vercel,
+lakukan **Redeploy** (Deployments > ⋯ > Redeploy), kalau tidak, perubahan tidak berlaku.
+
+Setiap `git push` ke `main` akan otomatis men-deploy versi baru.
+
+### Catatan paket Vercel
+Paket **Hobby** gratis. Syarat penggunaannya tidak terbaca jelas di halaman dokumentasi yang
+saya periksa, dan umumnya Hobby ditujukan untuk pemakaian pribadi/non-komersial. Karena POS ini
+dipakai untuk usaha, **baca [Terms of Service Vercel](https://vercel.com/legal/terms) dan
+[harga paket](https://vercel.com/pricing)** sebelum memutuskan; paket **Pro** berbayar per
+pengguna (di dokumen tertulis $20/pengguna/bulan).
+
+---
+
+## Bagian D. Pindahkan data lama (bila sebelumnya memakai versi localStorage)
+
+1. Buka **aplikasi lama** (alamat lama / VPS) > **Owner** > **Pengaturan** >
+   **Unduh Cadangan (JSON)**.
+2. Buka **aplikasi baru** di Vercel > **Owner** > **Pengaturan** >
+   **Pulihkan dari Cadangan…** > pilih berkas tadi > konfirmasi.
+
+Seluruh master data dan riwayat transaksi masuk ke database dalam satu transaksi: bila ada data
+yang tidak valid, **tidak ada yang berubah**. Nomor nota berikutnya otomatis melanjutkan dari
+nomor tertinggi yang ada.
+
+> Data localStorage terikat pada alamat situsnya. Jangan hapus data browser di aplikasi lama
+> sebelum cadangan berhasil dipulihkan.
+
+---
+
+## Bagian E. Daftar periksa sebelum dipakai
+
+- [ ] Halaman terbuka dan kalkulator menampilkan produk (bukan layar "Data toko tidak bisa dimuat").
+- [ ] Buat transaksi uji sebagai **kasir** (tanpa login) > nota muncul dengan nomor `INV-yy001`.
+- [ ] Login **Owner**, tab **Penjualan** menampilkan transaksi uji. Hapus transaksi uji itu.
+- [ ] Coba dari **perangkat lain / browser lain**: data harga sama.
+- [ ] Kata sandi salah 5 kali > login terkunci 30 detik.
+- [ ] Authentication > "Allow new users to sign up" **mati**.
+- [ ] Tabel `owners` hanya berisi akun Owner Anda.
+- [ ] **Unduh Cadangan** pertama sudah disimpan di tempat aman.
+
+## Keamanan dan batasan (baca)
+
+- **Siapa pun yang punya alamat situs bisa membuat transaksi** (itu fungsi kasir tanpa login).
+  Mereka tidak bisa membaca atau mengubah apa pun, tetapi bisa membanjiri riwayat dengan
+  transaksi palsu. Owner bisa menghapusnya. Bila ini jadi masalah: jaga kerahasiaan alamat,
+  pakai domain yang tidak mudah ditebak, atau minta saya menambahkan login kasir (kasir hanya
+  boleh menambah transaksi).
+- **Harga tidak dihitung ulang di server.** Server memeriksa bentuk dan konsistensi data
+  (status, DP, total ≥ 0), tetapi menerima harga yang dikirim aplikasi. Pembuatan transaksi palsu
+  dengan harga ganjil secara teknis mungkin oleh orang yang paham; keamanan **data** tetap terjaga.
+- Sesi login Owner disimpan di `sessionStorage`: otomatis keluar saat tab/browser ditutup.
+- **Proyek Supabase gratis dijeda** setelah ±7 hari tanpa aktivitas (dapat dipulihkan lewat tombol
+  *Resume project* di dashboard, menurut dokumentasi Supabase hingga 1 tahun). Untuk toko yang
+  dipakai harian ini jarang terjadi, tetapi jangan biarkan toko tutup berminggu-minggu tanpa
+  membuka aplikasi. Saya tidak dapat memastikan dari dokumentasi apakah paket gratis memberi
+  backup harian otomatis; **jangan mengandalkannya**, dan biasakan **Unduh Cadangan** rutin
+  (mis. tiap akhir hari/minggu).
+- Mengganti kata sandi: Panel Owner > Pengaturan > Ganti Kata Sandi (memakai Supabase Auth).
+  Lupa kata sandi: Supabase > Authentication > Users > pilih akun > *Send password recovery*
+  atau atur ulang langsung.
+
+## Pemecahan masalah
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| Layar "Data toko tidak bisa dimuat… seed.sql" | `supabase/seed.sql` belum dijalankan (A2 langkah 3). |
+| Layar galat lain saat memuat | URL/kunci salah di Vercel, atau proyek Supabase sedang dijeda. Cek, lalu **Redeploy**. |
+| Aplikasi memakai data lokal, bukan database | Salah satu dari 3 variabel kosong/salah ketik, atau lupa Redeploy setelah menambahkannya. |
+| Login Owner selalu "Kata sandi salah" | Email di `NEXT_PUBLIC_OWNER_EMAIL` tidak sama dengan akun di Auth, atau kata sandi salah. |
+| Login benar tetapi tetap ditolak | Akun belum didaftarkan di tabel `owners` (A3 langkah 4). |
+| Kasir gagal menyimpan: pesan dari server | Isian tidak lolos aturan (mis. DP harus > 0 dan < total). Perbaiki isian. |
+| Riwayat kosong padahal ada transaksi | Anda belum login sebagai Owner (kasir memang tidak bisa membaca riwayat). |
+| Perubahan variabel lingkungan tidak berlaku | Perlu **Redeploy**; nilai `NEXT_PUBLIC_*` ditanam saat build. |

@@ -5,6 +5,12 @@ penawaran WhatsApp, panel Owner (CRUD master data, penjualan, pelunasan, CSV).
 
 Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 3.
 
+Penyimpanan data (otomatis dipilih lewat variabel lingkungan, lihat `.env.example`):
+- **Supabase** (database bersama + login Owner lewat Supabase Auth): panduan lengkap di
+  [`DEPLOY-VERCEL.md`](DEPLOY-VERCEL.md); skema di `supabase/`.
+- **localStorage** (tanpa database, data per-browser) bila variabel Supabase kosong; deploy VPS di
+  [`DEPLOY.md`](DEPLOY.md).
+
 ## Menjalankan
 
 ```bash

@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { calculate } from "@/lib/calc";
 import { copyText, formatDateTime, formatRp } from "@/lib/format";
-import { nextInvoiceId } from "@/lib/invoice";
 import type { CartItem, Sale, SaleStatus } from "@/lib/types";
 import NotaModal from "./NotaModal";
 
@@ -18,7 +17,7 @@ function phoneDigits(v: string): string {
 }
 
 export default function KasirView() {
-  const { db, addSale, showToast } = useStore();
+  const { db, createSale, showToast } = useStore();
 
   const [filter, setFilter] = useState<Filter>("Semua");
   const [productId, setProductId] = useState(db.products[0]?.id ?? "");
@@ -35,6 +34,7 @@ export default function KasirView() {
   const [payStatus, setPayStatus] = useState<SaleStatus>("DP");
   const [dpAmount, setDpAmount] = useState("");
   const [printSale, setPrintSale] = useState<Sale | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Pilihan yang sudah dihapus owner otomatis jatuh ke item pertama
   const product = db.products.find((p) => p.id === productId) ?? db.products[0];
@@ -179,8 +179,8 @@ export default function KasirView() {
     setPrintSale(buildSale("DRAFT", custName.trim()));
   }
 
-  function saveTransaction() {
-    if (cart.length === 0) return;
+  async function saveTransaction() {
+    if (cart.length === 0 || saving) return;
     const name = custName.trim();
     if (!name) {
       showToast("Harap isi Nama Pelanggan terlebih dahulu.");
@@ -209,9 +209,12 @@ export default function KasirView() {
       }
     }
 
-    const sale = buildSale(nextInvoiceId(db.sales), name);
+    // Nomor nota diberikan oleh penyimpanan (server/lokal) agar tidak bentrok
+    setSaving(true);
+    const sale = await createSale(buildSale("", name));
+    setSaving(false);
+    if (!sale) return; // pesan galat sudah ditampilkan; keranjang & isian tetap utuh
 
-    addSale(sale);
     setCart([]);
     setCustName("");
     setCustPhone("");
@@ -707,12 +710,13 @@ export default function KasirView() {
                     <button
                       type="button"
                       onClick={saveTransaction}
-                      className="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                      disabled={saving}
+                      className="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition disabled:opacity-60 disabled:cursor-wait"
                     >
                       <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
-                      <span>Simpan Transaksi</span>
+                      <span>{saving ? "Menyimpan…" : "Simpan Transaksi"}</span>
                     </button>
                   </div>
                   <button

@@ -10,6 +10,9 @@ import {
   useState,
 } from "react";
 import { STORAGE_KEY, cloneDefault } from "./defaultData";
+import { nextInvoiceId } from "./invoice";
+import { OWNER_EMAIL, getSupabase, isSupabaseConfigured } from "./supabase";
+import * as remote from "./remote";
 import {
   clearLoginFailures,
   getLockUntil,
@@ -41,6 +44,11 @@ interface ConfirmState {
 
 interface StoreCtx {
   hydrated: boolean;
+  /** true bila data disimpan di Supabase (bukan localStorage). */
+  isRemote: boolean;
+  /** Pesan galat bila data awal gagal dimuat dari server. */
+  loadError: string | null;
+  reload: () => void;
   db: Database;
   mode: Mode;
   requestSwitchMode: (m: Mode) => void;
@@ -63,7 +71,8 @@ interface StoreCtx {
   deleteEntity: (entity: CrudEntity, id: string, label: string) => void;
 
   // Penjualan
-  addSale: (sale: Sale) => void;
+  /** Simpan transaksi baru; mengembalikan transaksi dengan nomor nota final, atau null bila gagal. */
+  createSale: (sale: Sale) => Promise<Sale | null>;
   markSaleAsPaid: (id: string) => void;
   deleteSale: (id: string) => void;
 
@@ -138,24 +147,24 @@ const ENTITY_KEY = {
   addon: "addons",
 } as const;
 
+const REMOTE = isSupabaseConfigured;
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : "Terjadi kesalahan tak dikenal.";
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [db, setDb] = useState<Database>(() => cloneDefault());
   const [mode, setMode] = useState<Mode>("kasir");
   const [loginOpen, setLoginOpen] = useState(false);
   const [ownerAuthed, setOwnerAuthed] = useState(false);
-  const [hasPassword, setHasPassword] = useState(false);
+  const [hasPassword, setHasPassword] = useState(REMOTE);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Muat dari localStorage hanya di klien (hindari mismatch hidrasi SSR)
-  useEffect(() => {
-    setDb(loadDatabase());
-    setHasPassword(hasOwnerPassword());
-    setOwnerAuthed(isSessionActive());
-    setHydrated(true);
-  }, []);
+  const ownerRef = useRef(false);
 
   const showToast = useCallback((msg: string, ms = 3000) => {
     setToast(msg);
@@ -163,14 +172,84 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
+  // Muat ulang dari server (mode Supabase): master data, dan transaksi bila owner.
+  const reload = useCallback(async () => {
+    if (!REMOTE) return;
+    try {
+      const master = await remote.loadMaster();
+      const sales = ownerRef.current ? await remote.loadSales() : [];
+      setDb({ ...master, sales });
+      setLoadError(null);
+    } catch (e) {
+      console.warn(e);
+      setLoadError(errText(e));
+    }
+  }, []);
+  const reloadVoid = useCallback(() => {
+    void reload();
+  }, [reload]);
+
+  // Jalankan penulisan ke server; bila gagal beri tahu & sinkronkan ulang dari server.
+  const persist = useCallback(
+    async (fn: () => Promise<void>): Promise<boolean> => {
+      try {
+        await fn();
+        return true;
+      } catch (e) {
+        showToast(errText(e), 7000);
+        void reload();
+        return false;
+      }
+    },
+    [reload, showToast]
+  );
+
+  // Muat data awal hanya di klien (hindari mismatch hidrasi SSR)
+  useEffect(() => {
+    if (!REMOTE) {
+      setDb(loadDatabase());
+      setHasPassword(hasOwnerPassword());
+      setOwnerAuthed(isSessionActive());
+      setHydrated(true);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      let owner = false;
+      try {
+        owner = await remote.isOwnerRemote(); // memakai sesi login yang masih ada di tab ini
+      } catch {
+        /* abaikan: dianggap kasir */
+      }
+      if (cancelled) return;
+      ownerRef.current = owner;
+      setOwnerAuthed(owner);
+      await reload();
+      if (!cancelled) setHydrated(true);
+    })();
+
+    const { data: sub } = getSupabase().auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        ownerRef.current = false;
+        setOwnerAuthed(false);
+        setMode("kasir");
+        setDb((d) => ({ ...d, sales: [] }));
+      }
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [reload]);
+
   // Isi terakhir yang kita tulis / terima dari penyimpanan (cegah tulis ulang
-  // yang sama dan saling-balas antar-tab).
+  // yang sama dan saling-balas antar-tab). Hanya untuk mode localStorage.
   const lastSaved = useRef<string | null>(null);
   const saveFailed = useRef(false);
 
   // Simpan setiap perubahan setelah hidrasi
   useEffect(() => {
-    if (!hydrated) return;
+    if (REMOTE || !hydrated) return;
     try {
       const json = JSON.stringify(db);
       if (json === lastSaved.current) return;
@@ -189,10 +268,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [db, hydrated, showToast]);
 
-  // Sinkron antar-tab/jendela: perubahan dari tab lain dimuat ke tab ini,
-  // sehingga tab yang lama terbuka tidak menimpa data terbaru dengan data usang.
+  // Sinkron antar-tab/jendela (mode localStorage): perubahan dari tab lain dimuat
+  // ke tab ini, sehingga tab lama tidak menimpa data terbaru dengan data usang.
   useEffect(() => {
-    if (!hydrated) return;
+    if (REMOTE || !hydrated) return;
     const onStorage = (e: StorageEvent) => {
       if (e.storageArea !== localStorage || e.key !== STORAGE_KEY) return;
       if (e.newValue === null || e.newValue === lastSaved.current) return;
@@ -217,7 +296,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const finishLogin = useCallback(() => {
-    setSessionActive(true);
+    if (!REMOTE) setSessionActive(true);
+    ownerRef.current = true;
     setOwnerAuthed(true);
     setLoginOpen(false);
     setMode("owner");
@@ -226,9 +306,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const loginOwner = useCallback(
     async (password: string) => {
       if (getLockUntil() > 0) return false; // masih terkunci, jangan diperiksa
-      const ok = await verifyOwnerPassword(password);
+      let ok: boolean;
+      try {
+        ok = REMOTE
+          ? await remote.signInOwner(OWNER_EMAIL, password)
+          : await verifyOwnerPassword(password);
+      } catch (e) {
+        showToast(errText(e), 6000);
+        return false;
+      }
       if (ok) {
         clearLoginFailures();
+        if (REMOTE) {
+          try {
+            const sales = await remote.loadSales();
+            setDb((d) => ({ ...d, sales }));
+          } catch (e) {
+            showToast(errText(e), 6000);
+          }
+        }
         finishLogin();
         showToast("Selamat datang, Owner.");
       } else {
@@ -241,6 +337,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setupOwner = useCallback(
     async (password: string) => {
+      if (REMOTE) return; // akun owner dibuat di Supabase Auth, bukan di aplikasi
       await setOwnerPassword(password);
       setHasPassword(true);
       finishLogin();
@@ -251,6 +348,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const changeOwnerPassword = useCallback(
     async (oldPw: string, newPw: string) => {
+      if (REMOTE) {
+        if (getLockUntil() > 0) return false;
+        if (!(await remote.signInOwner(OWNER_EMAIL, oldPw))) {
+          recordFailedLogin();
+          return false;
+        }
+        if (!(await remote.changePasswordRemote(newPw))) {
+          showToast("Gagal mengganti kata sandi di server.", 6000);
+          return false;
+        }
+        clearLoginFailures();
+        showToast("Kata sandi Owner berhasil diganti.");
+        return true;
+      }
       if (!(await verifyOwnerPassword(oldPw))) return false;
       await setOwnerPassword(newPw);
       showToast("Kata sandi Owner berhasil diganti.");
@@ -260,7 +371,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logoutOwner = useCallback(() => {
-    setSessionActive(false);
+    if (REMOTE) {
+      void remote.signOutOwner().catch(() => undefined);
+      setDb((d) => ({ ...d, sales: [] }));
+    } else {
+      setSessionActive(false);
+    }
+    ownerRef.current = false;
     setOwnerAuthed(false);
     setMode("kasir");
     showToast("Anda telah keluar dari mode Owner.");
@@ -276,13 +393,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : [...list, payload];
         return { ...d, [key]: next } as Database;
       });
+      if (REMOTE) void persist(() => remote.upsertEntity(entity, payload));
       showToast(
         isEdit
           ? "Perubahan data berhasil disimpan & disinkronkan!"
           : "Item baru berhasil ditambahkan ke kalkulator!"
       );
     },
-    [showToast]
+    [persist, showToast]
   );
 
   const closeConfirm = useCallback(() => setConfirm(null), []);
@@ -308,28 +426,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ...d,
             [key]: (d[key] as { id: string }[]).filter((x) => x.id !== id),
           }) as Database);
+          if (REMOTE) void persist(() => remote.removeEntity(entity, id));
           showToast(`"${label}" telah dihapus.`);
         }
       );
     },
-    [db, openConfirm, showToast]
+    [db, openConfirm, persist, showToast]
   );
 
-  const addSale = useCallback((sale: Sale) => {
-    setDb((d) => ({ ...d, sales: [sale, ...d.sales] }));
-  }, []);
+  const createSale = useCallback(
+    async (sale: Sale): Promise<Sale | null> => {
+      if (REMOTE) {
+        try {
+          const saved = await remote.createSaleRemote(sale);
+          if (ownerRef.current) setDb((d) => ({ ...d, sales: [saved, ...d.sales] }));
+          return saved;
+        } catch (e) {
+          showToast(errText(e), 7000);
+          return null;
+        }
+      }
+      const saved: Sale = { ...sale, id: nextInvoiceId(db.sales) };
+      setDb((d) => ({ ...d, sales: [saved, ...d.sales] }));
+      return saved;
+    },
+    [db.sales, showToast]
+  );
 
   const markSaleAsPaid = useCallback(
     (id: string) => {
+      const target = db.sales.find((s) => s.id === id);
       setDb((d) => ({
         ...d,
         sales: d.sales.map((s) =>
           s.id === id ? { ...s, status: "Lunas", dpPaid: s.grandTotal } : s
         ),
       }));
+      if (REMOTE && target) void persist(() => remote.markPaidRemote(id, target.grandTotal));
       showToast(`Transaksi ${id} ditandai LUNAS!`);
     },
-    [showToast]
+    [db.sales, persist, showToast]
   );
 
   const deleteSale = useCallback(
@@ -339,69 +475,101 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         `Yakin ingin menghapus riwayat pesanan ${id}?`,
         () => {
           setDb((d) => ({ ...d, sales: d.sales.filter((s) => s.id !== id) }));
+          if (REMOTE) void persist(() => remote.deleteSaleRemote(id));
           showToast(`Transaksi ${id} dihapus.`);
         }
       );
     },
-    [openConfirm, showToast]
+    [openConfirm, persist, showToast]
   );
 
   const saveSettings = useCallback<StoreCtx["saveSettings"]>(
     ({ storeName, minAreaSqm, storeAddress, storePhone }) => {
-      setDb((d) => ({
-        ...d,
-        settings: {
-          ...d.settings,
-          storeName,
-          minAreaSqm,
-          storeAddress: storeAddress ?? d.settings.storeAddress ?? "",
-          storePhone: storePhone ?? d.settings.storePhone ?? "",
-        },
-      }));
+      const next: Settings = {
+        ...db.settings,
+        storeName,
+        minAreaSqm,
+        storeAddress: storeAddress ?? db.settings.storeAddress ?? "",
+        storePhone: storePhone ?? db.settings.storePhone ?? "",
+      };
+      setDb((d) => ({ ...d, settings: next }));
+      if (REMOTE) void persist(() => remote.saveSettingsRemote(next));
       showToast("Pengaturan rumus & nama toko berhasil disimpan!");
     },
-    [showToast]
+    [db.settings, persist, showToast]
   );
 
   const clearSales = useCallback(() => {
     openConfirm(
       "Hapus Semua Riwayat Transaksi",
-      "Seluruh riwayat transaksi akan dihapus permanen dan nomor nota dimulai lagi dari awal. Master data tidak berubah. Sangat disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
+      REMOTE
+        ? "Seluruh riwayat transaksi akan dihapus permanen dari database dan nomor nota dimulai lagi dari awal. Master data tidak berubah. Sangat disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?"
+        : "Seluruh riwayat transaksi akan dihapus permanen dan nomor nota dimulai lagi dari awal. Master data tidak berubah. Sangat disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
       () => {
         setDb((d) => ({ ...d, sales: [] }));
+        if (REMOTE) void persist(() => remote.clearSalesRemote());
         showToast("Seluruh riwayat transaksi dihapus.");
       }
     );
-  }, [openConfirm, showToast]);
+  }, [openConfirm, persist, showToast]);
 
   const resetDemo = useCallback(() => {
     openConfirm(
       "Kembalikan Data Contoh",
-      "Semua master data dan riwayat penjualan akan diganti dengan data contoh bawaan. Kata sandi Owner tidak berubah. Disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
+      REMOTE
+        ? "Master data akan diganti dengan data contoh bawaan dan SEMUA riwayat transaksi dihapus dari database. Disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?"
+        : "Semua master data dan riwayat penjualan akan diganti dengan data contoh bawaan. Kata sandi Owner tidak berubah. Disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
       () => {
+        if (REMOTE) {
+          void (async () => {
+            const ok = await persist(() =>
+              remote.replaceAllRemote({ ...cloneDefault(), sales: [] })
+            );
+            if (ok) {
+              await reload();
+              showToast("Data dikembalikan ke data contoh bawaan.");
+            }
+          })();
+          return;
+        }
         setDb(cloneDefault());
         showToast("Data dikembalikan ke data contoh bawaan.");
       }
     );
-  }, [openConfirm, showToast]);
+  }, [openConfirm, persist, reload, showToast]);
 
   const restoreBackup = useCallback(
     (next: Database) => {
       openConfirm(
         "Pulihkan dari Cadangan",
-        `Master data dan ${db.sales.length} transaksi saat ini akan diganti dengan isi cadangan (${next.sales.length} transaksi). Kata sandi Owner tidak berubah. Lanjutkan?`,
+        `Master data dan ${db.sales.length} transaksi saat ini akan diganti dengan isi cadangan (${next.sales.length} transaksi). ${
+          REMOTE ? "Data di database akan ditimpa." : "Kata sandi Owner tidak berubah."
+        } Lanjutkan?`,
         () => {
+          if (REMOTE) {
+            void (async () => {
+              const ok = await persist(() => remote.replaceAllRemote(next));
+              if (ok) {
+                await reload();
+                showToast("Data berhasil dipulihkan dari cadangan.");
+              }
+            })();
+            return;
+          }
           setDb(next);
           showToast("Data berhasil dipulihkan dari cadangan.");
         }
       );
     },
-    [db.sales.length, openConfirm, showToast]
+    [db.sales.length, openConfirm, persist, reload, showToast]
   );
 
   const value = useMemo<StoreCtx>(
     () => ({
       hydrated,
+      isRemote: REMOTE,
+      loadError,
+      reload: reloadVoid,
       db,
       mode,
       requestSwitchMode,
@@ -415,7 +583,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       logoutOwner,
       saveEntity,
       deleteEntity,
-      addSale,
+      createSale,
       markSaleAsPaid,
       deleteSale,
       saveSettings,
@@ -429,9 +597,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       closeConfirm,
     }),
     [
-      hydrated, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
+      hydrated, loadError, reloadVoid, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
       loginOpen, loginOwner, setupOwner, changeOwnerPassword, logoutOwner,
-      saveEntity, deleteEntity, addSale, markSaleAsPaid,
+      saveEntity, deleteEntity, createSale, markSaleAsPaid,
       deleteSale, saveSettings, resetDemo, clearSales, restoreBackup, toast, showToast,
       confirm, openConfirm, closeConfirm,
     ]

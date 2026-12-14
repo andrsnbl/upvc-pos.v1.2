@@ -39,7 +39,7 @@ function Icon({ d, className = "w-4 h-4" }: { d: string; className?: string }) {
 export default function OwnerView() {
   const {
     db, deleteEntity, markSaleAsPaid, deleteSale, saveSettings, resetDemo, clearSales,
-    restoreBackup, showToast, changeOwnerPassword, logoutOwner,
+    restoreBackup, showToast, changeOwnerPassword, logoutOwner, isRemote,
   } = useStore();
 
   const backupInputRef = useRef<HTMLInputElement>(null);
@@ -496,7 +496,9 @@ export default function OwnerView() {
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Data &amp; Cadangan</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Data tersimpan hanya di browser ini. Unduh cadangan secara berkala (misalnya setiap akhir hari) agar riwayat penjualan tidak hilang jika data browser terhapus.
+                    {isRemote
+                      ? "Data tersimpan di database Supabase dan dipakai bersama semua perangkat. Tetap unduh cadangan secara berkala; \"Pulihkan\" akan menimpa seluruh data di database."
+                      : "Data tersimpan hanya di browser ini. Unduh cadangan secara berkala (misalnya setiap akhir hari) agar riwayat penjualan tidak hilang jika data browser terhapus."}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
