@@ -129,6 +129,7 @@ function toSale(v: unknown, i: number): Sale {
   return {
     id,
     date: v.date as string,
+    ...(isStr(v.createdAt) ? { createdAt: v.createdAt } : {}),
     customerName: v.customerName as string,
     customerPhone: isStr(v.customerPhone) ? v.customerPhone : "-",
     status: v.status as Sale["status"],

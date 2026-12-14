@@ -34,6 +34,7 @@ export default function CrudModal({
   const addon = entity === "addon" ? db.addons.find((a) => a.id === editId) : undefined;
 
   // product
+  const [nameErr, setNameErr] = useState("");
   const [pName, setPName] = useState(product?.name ?? "");
   const [pCat, setPCat] = useState<Category>(product?.category ?? "Pintu");
   const [pType, setPType] = useState<ProductType>(product?.type ?? "Swing");
@@ -64,6 +65,13 @@ export default function CrudModal({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const nameNow =
+      entity === "product" ? pName : entity === "color" ? cName : entity === "glass" ? gName : aName;
+    if (!nameNow.trim()) {
+      setNameErr("Nama tidak boleh kosong atau hanya spasi.");
+      return;
+    }
+    setNameErr("");
     if (entity === "product") {
       const payload: Product = {
         id: editId || "prd-" + Date.now(),
@@ -105,6 +113,11 @@ export default function CrudModal({
   return (
     <ModalShell title={titles[entity][isEdit ? 1 : 0]} onClose={onClose}>
         <form onSubmit={submit} className="space-y-3.5">
+          {nameErr && (
+            <p role="alert" className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              {nameErr}
+            </p>
+          )}
           <div className="space-y-3">
             {entity === "product" && (
               <>

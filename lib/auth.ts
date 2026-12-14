@@ -7,6 +7,71 @@ export const CRED_KEY = "upvc_owner_cred_v1";
 export const SESSION_KEY = "upvc_owner_session_v1";
 export const MIN_PASSWORD_LENGTH = 6;
 
+// Pembatasan percobaan login. Disimpan di localStorage agar tidak reset saat
+// modal ditutup atau halaman dimuat ulang. Ini hanya memperlambat salah ketik
+// dan percobaan iseng lewat UI; siapa pun yang bisa membuka DevTools tetap
+// dapat melewatinya (lihat catatan di atas).
+export const LOCK_KEY = "upvc_owner_lock_v1";
+export const MAX_ATTEMPTS = 5;
+export const LOCK_SECONDS = 30;
+
+interface LockState {
+  fails: number;
+  lockedUntil: number;
+}
+
+function readLock(): LockState {
+  try {
+    const raw = localStorage.getItem(LOCK_KEY);
+    if (raw) {
+      const v = JSON.parse(raw);
+      if (v && Number.isFinite(v.fails) && Number.isFinite(v.lockedUntil)) {
+        return { fails: Math.max(0, v.fails), lockedUntil: v.lockedUntil };
+      }
+    }
+  } catch {
+    /* abaikan */
+  }
+  return { fails: 0, lockedUntil: 0 };
+}
+
+function writeLock(s: LockState): void {
+  try {
+    if (s.fails === 0 && s.lockedUntil === 0) localStorage.removeItem(LOCK_KEY);
+    else localStorage.setItem(LOCK_KEY, JSON.stringify(s));
+  } catch {
+    /* abaikan */
+  }
+}
+
+/** Waktu (ms epoch) sampai kapan login terkunci; 0 jika tidak terkunci. */
+export function getLockUntil(now: number = Date.now()): number {
+  const { lockedUntil } = readLock();
+  return lockedUntil > now ? lockedUntil : 0;
+}
+
+/** Jumlah percobaan gagal yang tercatat pada putaran saat ini. */
+export function getFailCount(now: number = Date.now()): number {
+  const s = readLock();
+  // Kunci sudah berakhir: mulai putaran baru.
+  if (s.lockedUntil !== 0 && s.lockedUntil <= now) return 0;
+  return s.fails;
+}
+
+/** Catat satu percobaan gagal. Mengembalikan jumlah gagal dan waktu kunci (0 jika tidak terkunci). */
+export function recordFailedLogin(now: number = Date.now()): { fails: number; lockedUntil: number } {
+  const cur = readLock();
+  const expired = cur.lockedUntil !== 0 && cur.lockedUntil <= now;
+  const fails = (expired ? 0 : cur.fails) + 1;
+  const lockedUntil = fails >= MAX_ATTEMPTS ? now + LOCK_SECONDS * 1000 : 0;
+  writeLock({ fails, lockedUntil });
+  return { fails, lockedUntil };
+}
+
+export function clearLoginFailures(): void {
+  writeLock({ fails: 0, lockedUntil: 0 });
+}
+
 interface Credential {
   salt: string;
   hash: string;

@@ -51,7 +51,10 @@ export interface CartItem extends SaleItem {
 
 export interface Sale {
   id: string;
+  /** Tanggal untuk ditampilkan (mis. "12 Des 2026 09:15"). */
   date: string;
+  /** Waktu pembuatan format ISO 8601, untuk pengurutan/filter periode. Tidak ada pada data lama. */
+  createdAt?: string;
   customerName: string;
   customerPhone: string;
   status: SaleStatus;

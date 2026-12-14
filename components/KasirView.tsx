@@ -3,12 +3,19 @@
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { calculate } from "@/lib/calc";
-import { copyText, formatRp } from "@/lib/format";
+import { copyText, formatDateTime, formatRp } from "@/lib/format";
 import { nextInvoiceId } from "@/lib/invoice";
 import type { CartItem, Sale, SaleStatus } from "@/lib/types";
 import NotaModal from "./NotaModal";
 
 type Filter = "Semua" | "Pintu" | "Jendela";
+
+const MAX_DIM_CM = 3000;
+
+/** Ambil digit nomor telepon (abaikan spasi, tanda hubung, +, dll). */
+function phoneDigits(v: string): string {
+  return v.replace(/\D/g, "");
+}
 
 export default function KasirView() {
   const { db, addSale, showToast } = useStore();
@@ -59,6 +66,9 @@ export default function KasirView() {
     (p) => filter === "Semua" || p.category === filter
   );
 
+  const phoneRequired = payStatus !== "Lunas";
+  const sizeInvalid = wCm <= 0 || hCm <= 0 || wCm > MAX_DIM_CM || hCm > MAX_DIM_CM;
+
   const cartTotal = cart.reduce((s, i) => s + i.subtotal, 0);
   const cartUnits = cart.reduce((s, i) => s + i.qty, 0);
 
@@ -79,7 +89,11 @@ export default function KasirView() {
 
   function addToCart() {
     if (!calc.product || calc.wCm <= 0 || calc.hCm <= 0) {
-      showToast("Masukkan lebar dan tinggi yang valid.");
+      showToast("Masukkan lebar dan tinggi yang valid (lebih dari 0).");
+      return;
+    }
+    if (calc.wCm > MAX_DIM_CM || calc.hCm > MAX_DIM_CM) {
+      showToast(`Ukuran maksimum ${MAX_DIM_CM} cm per sisi.`);
       return;
     }
     const addonsSummary =
@@ -130,8 +144,12 @@ export default function KasirView() {
       `*TOTAL ESTIMASI: ${formatRp(cartTotal)}*\n` +
       `_(Harga sudah termasuk paket daun, kusen & aksesoris standar)_`;
 
-    await copyText(text);
-    showToast("Rincian penawaran WA berhasil disalin ke clipboard!");
+    const ok = await copyText(text);
+    showToast(
+      ok
+        ? "Rincian penawaran WA berhasil disalin ke clipboard!"
+        : "Gagal menyalin otomatis. Izinkan akses clipboard atau salin manual dari Cetak Penawaran."
+    );
   }
 
   function buildSale(id: string, name: string): Sale {
@@ -141,14 +159,11 @@ export default function KasirView() {
       dpPaid = Math.min(cartTotal, Math.max(0, parseFloat(dpAmount) || 0));
 
     const now = new Date();
-    const dateStr =
-      now.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) +
-      " " +
-      now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 
     return {
       id,
-      date: dateStr,
+      date: formatDateTime(now),
+      createdAt: now.toISOString(),
       customerName: name,
       customerPhone: custPhone.trim() || "-",
       status: payStatus,
@@ -172,6 +187,28 @@ export default function KasirView() {
       return;
     }
 
+    const digits = phoneDigits(custPhone);
+    if (phoneRequired && digits.length === 0) {
+      showToast("No. WhatsApp wajib diisi untuk transaksi DP / Penawaran.");
+      return;
+    }
+    if (digits.length > 0 && (digits.length < 9 || digits.length > 15)) {
+      showToast("No. WhatsApp tidak valid (9–15 digit).");
+      return;
+    }
+
+    if (payStatus === "DP") {
+      const dp = parseFloat(dpAmount) || 0;
+      if (dp <= 0) {
+        showToast("Isi nominal DP lebih dari 0, atau pilih 'Penawaran' jika belum ada pembayaran.");
+        return;
+      }
+      if (dp >= cartTotal) {
+        showToast("Nominal DP sudah mencapai total. Pilih 'Lunas 100%'.");
+        return;
+      }
+    }
+
     const sale = buildSale(nextInvoiceId(db.sales), name);
 
     addSale(sale);
@@ -179,8 +216,9 @@ export default function KasirView() {
     setCustName("");
     setCustPhone("");
     setDpAmount("");
+    setPayStatus("DP");
     setPrintSale(sale); // langsung tampilkan nota untuk dicetak
-    showToast(`Transaksi ${sale.id} (${payStatus}) tersimpan ke Panel Owner!`);
+    showToast(`Transaksi ${sale.id} (${sale.status}) tersimpan ke Panel Owner!`);
   }
 
   return (
@@ -250,6 +288,7 @@ export default function KasirView() {
                       key={p.id}
                       type="button"
                       onClick={() => setProductId(p.id)}
+                      aria-pressed={active}
                       className={`text-left p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
                         active
                           ? "border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-600/20"
@@ -330,6 +369,12 @@ export default function KasirView() {
                   </div>
                 </div>
 
+                {sizeInvalid && (
+                  <div role="alert" className="bg-rose-50 border border-rose-300 text-rose-800 rounded-lg px-3 py-2 text-xs font-semibold">
+                    Lebar dan tinggi harus lebih dari 0 dan maksimal {MAX_DIM_CM} cm.
+                  </div>
+                )}
+
                 {calc.isMinApplied && (
                   <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-3 py-2 flex items-center gap-2 text-xs font-semibold">
                     <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
@@ -357,6 +402,7 @@ export default function KasirView() {
                       key={c.id}
                       type="button"
                       onClick={() => setColorId(c.id)}
+                      aria-pressed={active}
                       className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
                         active
                           ? "border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-600/20"
@@ -392,6 +438,7 @@ export default function KasirView() {
                       key={g.id}
                       type="button"
                       onClick={() => setGlassId(g.id)}
+                      aria-pressed={active}
                       className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                         active
                           ? "border-emerald-600 bg-emerald-50/70 text-slate-900"
@@ -433,7 +480,13 @@ export default function KasirView() {
                         checked ? "border-indigo-600 bg-indigo-50/60" : "border-slate-200 bg-white"
                       }`}
                     >
-                      <label onClick={() => toggleAddon(a.id)} className="cursor-pointer flex items-center gap-2.5 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        onClick={() => toggleAddon(a.id)}
+                        className="cursor-pointer flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                      >
                         <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 bg-white"}`}>
                           {checked && (
                             <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
@@ -447,7 +500,7 @@ export default function KasirView() {
                             {formatRp(a.price)} / {a.unit}
                           </div>
                         </div>
-                      </label>
+                      </button>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button type="button" onClick={() => changeAddonQty(a.id, -1)} className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
                           −
@@ -582,8 +635,11 @@ export default function KasirView() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">No. WhatsApp *</label>
+                      <label htmlFor="k-phone" className="block text-[11px] font-bold text-slate-700 mb-1">
+                        No. WhatsApp {phoneRequired ? "*" : "(opsional)"}
+                      </label>
                       <input
+                        id="k-phone"
                         type="tel"
                         value={custPhone}
                         onChange={(e) => setCustPhone(e.target.value)}
@@ -628,7 +684,7 @@ export default function KasirView() {
                       <input
                         id="k-dp-amount"
                         type="number"
-                        min={0}
+                        min={1}
                         value={dpAmount}
                         onChange={(e) => setDpAmount(e.target.value)}
                         placeholder="Contoh: 1000000"

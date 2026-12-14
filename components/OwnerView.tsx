@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { formatRp } from "@/lib/format";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth";
+import { buildSalesCsv } from "@/lib/csv";
 import { backupFileName, buildBackup, parseBackup } from "@/lib/backup";
 import type { CrudEntity, Sale } from "@/lib/types";
 import CrudModal from "./CrudModal";
@@ -37,7 +38,7 @@ function Icon({ d, className = "w-4 h-4" }: { d: string; className?: string }) {
 
 export default function OwnerView() {
   const {
-    db, deleteEntity, markSaleAsPaid, deleteSale, saveSettings, resetDemo,
+    db, deleteEntity, markSaleAsPaid, deleteSale, saveSettings, resetDemo, clearSales,
     restoreBackup, showToast, changeOwnerPassword, logoutOwner,
   } = useStore();
 
@@ -102,17 +103,7 @@ export default function OwnerView() {
   const printSale = printId ? db.sales.find((s) => s.id === printId) : null;
 
   function exportCsv() {
-    const headers = ["No Nota", "Tanggal", "Pelanggan", "No WA", "Status", "Total Tagihan", "Sudah Dibayar", "Sisa Tagihan", "Rincian Item"];
-    const rows = db.sales.map((s) => {
-      const rem = s.status === "DP" ? Math.max(0, s.grandTotal - s.dpPaid) : 0;
-      const itemDesc = s.items
-        .map((i) => `${i.productName} (${i.widthCm}x${i.heightCm}cm x${i.qty})`)
-        .join(" | ");
-      return [s.id, s.date, s.customerName, s.customerPhone, s.status, s.grandTotal, s.dpPaid, rem, itemDesc]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(",");
-    });
-    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const csv = buildSalesCsv(db.sales);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -158,7 +149,14 @@ export default function OwnerView() {
     e.preventDefault();
     const name = storeName.trim();
     const min = parseFloat(minArea);
-    if (!name || isNaN(min) || min <= 0) return;
+    if (!name) {
+      showToast("Nama toko tidak boleh kosong.");
+      return;
+    }
+    if (isNaN(min) || min < 0.1 || min > 10) {
+      showToast("Luas minimum harus antara 0,1 dan 10 m².");
+      return;
+    }
     saveSettings({
       storeName: name,
       minAreaSqm: min,
@@ -515,6 +513,14 @@ export default function OwnerView() {
                     onChange={onPickBackup}
                     className="hidden"
                   />
+                </div>
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <p className="text-xs text-slate-500">
+                    Hapus seluruh riwayat transaksi untuk mulai dari nol (master data produk, warna, kaca, dan aksesoris tetap).
+                  </p>
+                  <button type="button" onClick={clearSales} className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+                    Hapus Semua Riwayat Transaksi
+                  </button>
                 </div>
                 <div className="pt-2 border-t border-slate-100 space-y-2">
                   <p className="text-xs text-slate-500">Kembalikan master data dan riwayat penjualan ke data contoh bawaan.</p>

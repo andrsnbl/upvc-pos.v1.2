@@ -47,9 +47,12 @@ export function calculate(input: CalcInput): CalcResult {
   const { wCm, hCm, qty, minArea, product, color, glass, addons, addonQtys } =
     input;
 
-  const actualArea = (wCm / 100) * (hCm / 100);
+  // Ukuran harus positif di kedua sisi. Tanpa ini, lebar negatif (atau dua sisi
+  // negatif yang hasil kalinya positif) tetap ditagih minimal 1 m².
+  const validSize = wCm > 0 && hCm > 0;
+  const actualArea = validSize ? (wCm / 100) * (hCm / 100) : 0;
   const isMinApplied = actualArea > 0 && actualArea < minArea;
-  const billedArea = actualArea === 0 ? 0 : Math.max(minArea, actualArea);
+  const billedArea = validSize ? Math.max(minArea, actualArea) : 0;
 
   const baseCost = product ? billedArea * product.pricePerSqm : 0;
   const colorCost = color ? billedArea * color.extraPerSqm : 0;

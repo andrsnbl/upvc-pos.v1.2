@@ -41,10 +41,11 @@ export const DEFAULT_DATA: Database = {
     {
       id: "INV-26001",
       date: "08 Des 2026 09:15",
+      createdAt: "2026-12-08T02:15:00.000Z",
       customerName: "Bpk. Hendra Wijaya",
       customerPhone: "0812-7788-9900",
       status: "DP",
-      grandTotal: 4937000,
+      grandTotal: 5575300,
       dpPaid: 2000000,
       items: [
         {
@@ -68,19 +69,20 @@ export const DEFAULT_DATA: Database = {
           glassName: "Kaca Riben 5mm",
           addonsSummary: "Kawat Nyamuk / Insect Screen (1 unit)",
           qty: 2,
-          unitPrice: 1080850,
-          subtotal: 2161700,
+          unitPrice: 1400000,
+          subtotal: 2800000,
         },
       ],
     },
     {
       id: "INV-26002",
       date: "07 Des 2026 15:40",
+      createdAt: "2026-12-07T08:40:00.000Z",
       customerName: "Ibu Ratna Sari (Cluster Melati)",
       customerPhone: "0852-1122-3344",
       status: "Lunas",
-      grandTotal: 4186000,
-      dpPaid: 4186000,
+      grandTotal: 5376000,
+      dpPaid: 5376000,
       items: [
         {
           productName: "Pintu Sliding 2 Daun Set",
@@ -91,8 +93,8 @@ export const DEFAULT_DATA: Database = {
           glassName: "Kaca Polos 5mm",
           addonsSummary: "-",
           qty: 1,
-          unitPrice: 4186000,
-          subtotal: 4186000,
+          unitPrice: 5376000,
+          subtotal: 5376000,
         },
       ],
     },

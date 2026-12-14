@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { MIN_PASSWORD_LENGTH } from "@/lib/auth";
+import {
+  LOCK_SECONDS,
+  MAX_ATTEMPTS,
+  MIN_PASSWORD_LENGTH,
+  getFailCount,
+  getLockUntil,
+} from "@/lib/auth";
 import { ModalShell, btnDanger, btnGhost, btnPrimary, inputCls, labelCls } from "./ui";
 
 export function Toast() {
@@ -58,8 +64,6 @@ export function PasswordInput({
   );
 }
 
-const MAX_ATTEMPTS = 5;
-const LOCK_SECONDS = 30;
 
 export function LoginModal() {
   const { loginOpen, closeLogin, hasPassword, loginOwner, setupOwner } = useStore();
@@ -67,7 +71,6 @@ export function LoginModal() {
   const [pw2, setPw2] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [attempts, setAttempts] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,6 +81,11 @@ export function LoginModal() {
       setPw2("");
       setError("");
       setBusy(false);
+      // Status kunci dibaca dari penyimpanan, bukan dari state modal
+      const until = getLockUntil();
+      setLockedUntil(until);
+      setNow(Date.now());
+      if (until > 0) setError("Terlalu banyak percobaan. Silakan tunggu hingga hitungan mundur selesai.");
     }
   }, [loginOpen]);
 
@@ -88,7 +96,8 @@ export function LoginModal() {
       setNow(Date.now());
       if (Date.now() >= lockedUntil) {
         clearInterval(t);
-        setAttempts(0);
+        setLockedUntil(0);
+        setError(""); // pesan "terkunci" tidak boleh tersisa setelah kunci berakhir
       }
     }, 500);
     return () => clearInterval(t);
@@ -123,15 +132,14 @@ export function LoginModal() {
     const ok = await loginOwner(pw);
     setBusy(false);
     if (!ok) {
-      const next = attempts + 1;
-      setAttempts(next);
       setPw("");
-      if (next >= MAX_ATTEMPTS) {
-        setLockedUntil(Date.now() + LOCK_SECONDS * 1000);
+      const until = getLockUntil();
+      if (until > 0) {
+        setLockedUntil(until);
         setNow(Date.now());
         setError(`Terlalu banyak percobaan. Coba lagi dalam ${LOCK_SECONDS} detik.`);
       } else {
-        setError(`Kata sandi salah. Sisa percobaan: ${MAX_ATTEMPTS - next}.`);
+        setError(`Kata sandi salah. Sisa percobaan: ${Math.max(0, MAX_ATTEMPTS - getFailCount())}.`);
       }
       inputRef.current?.focus();
     }

@@ -11,8 +11,11 @@ import {
 } from "react";
 import { STORAGE_KEY, cloneDefault } from "./defaultData";
 import {
+  clearLoginFailures,
+  getLockUntil,
   hasOwnerPassword,
   isSessionActive,
+  recordFailedLogin,
   setOwnerPassword,
   setSessionActive,
   verifyOwnerPassword,
@@ -70,6 +73,7 @@ interface StoreCtx {
       Partial<Pick<Settings, "storeAddress" | "storePhone">>
   ) => void;
   resetDemo: () => void;
+  clearSales: () => void;
   restoreBackup: (next: Database) => void;
 
   // UI helpers
@@ -221,10 +225,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const loginOwner = useCallback(
     async (password: string) => {
+      if (getLockUntil() > 0) return false; // masih terkunci, jangan diperiksa
       const ok = await verifyOwnerPassword(password);
       if (ok) {
+        clearLoginFailures();
         finishLogin();
         showToast("Selamat datang, Owner.");
+      } else {
+        recordFailedLogin();
       }
       return ok;
     },
@@ -355,6 +363,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const clearSales = useCallback(() => {
+    openConfirm(
+      "Hapus Semua Riwayat Transaksi",
+      "Seluruh riwayat transaksi akan dihapus permanen dan nomor nota dimulai lagi dari awal. Master data tidak berubah. Sangat disarankan mengunduh cadangan terlebih dahulu. Lanjutkan?",
+      () => {
+        setDb((d) => ({ ...d, sales: [] }));
+        showToast("Seluruh riwayat transaksi dihapus.");
+      }
+    );
+  }, [openConfirm, showToast]);
+
   const resetDemo = useCallback(() => {
     openConfirm(
       "Kembalikan Data Contoh",
@@ -401,6 +420,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteSale,
       saveSettings,
       resetDemo,
+      clearSales,
       restoreBackup,
       toast,
       showToast,
@@ -412,7 +432,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       hydrated, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
       loginOpen, loginOwner, setupOwner, changeOwnerPassword, logoutOwner,
       saveEntity, deleteEntity, addSale, markSaleAsPaid,
-      deleteSale, saveSettings, resetDemo, restoreBackup, toast, showToast,
+      deleteSale, saveSettings, resetDemo, clearSales, restoreBackup, toast, showToast,
       confirm, openConfirm, closeConfirm,
     ]
   );
