@@ -1,6 +1,7 @@
 // Akses data ke Supabase. Semua fungsi melempar Error berpesan Indonesia bila gagal.
 import { getSupabase } from "./supabase";
 import { formatDateTime } from "./format";
+import { isValidLogo } from "./image";
 import type {
   Addon,
   ColorOption,
@@ -119,6 +120,7 @@ export async function loadMaster(): Promise<Omit<Database, "sales">> {
     minAreaSqm: num(s.data.min_area_sqm) || 1,
     storeAddress: String(s.data.store_address ?? ""),
     storePhone: String(s.data.store_phone ?? ""),
+    ...(isValidLogo(s.data.logo) ? { logo: s.data.logo } : {}),
   };
   return {
     settings,
@@ -170,6 +172,7 @@ export async function saveSettingsRemote(s: Settings): Promise<void> {
     min_area_sqm: s.minAreaSqm,
     store_address: s.storeAddress ?? "",
     store_phone: s.storePhone ?? "",
+    logo: s.logo ?? null,
   });
   if (error) fail("Gagal menyimpan pengaturan", error);
 }

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { formatRp } from "@/lib/format";
 import type { Sale } from "@/lib/types";
+import Logo from "./Logo";
 
 const TITLE: Record<Sale["status"], string> = {
   Penawaran: "PENAWARAN HARGA",
@@ -20,7 +21,7 @@ export default function NotaModal({
   onClose: () => void;
 }) {
   const { db } = useStore();
-  const { storeName, storeAddress, storePhone } = db.settings;
+  const { storeName, storeAddress, storePhone, logo } = db.settings;
 
   const remaining =
     sale.status === "DP" ? Math.max(0, sale.grandTotal - sale.dpPaid) : 0;
@@ -70,10 +71,13 @@ export default function NotaModal({
         <div className="nota-paper bg-white text-slate-900 rounded-xl border border-slate-300 shadow-sm p-6 sm:p-8 text-[12px] leading-relaxed">
           {/* Kop */}
           <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
-            <div>
-              <h1 className="text-lg font-extrabold uppercase tracking-wide">{storeName}</h1>
-              {storeAddress && <p className="text-slate-600">{storeAddress}</p>}
-              {storePhone && <p className="text-slate-600">Telp/WA: {storePhone}</p>}
+            <div className="flex items-start gap-3 min-w-0">
+              {logo && <Logo logo={logo} name={storeName} className="w-14 h-14 shrink-0 !border-0 !rounded-md" />}
+              <div className="min-w-0">
+                <h1 className="text-lg font-extrabold uppercase tracking-wide">{storeName}</h1>
+                {storeAddress && <p className="text-slate-600">{storeAddress}</p>}
+                {storePhone && <p className="text-slate-600">Telp/WA: {storePhone}</p>}
+              </div>
             </div>
             <div className="text-right shrink-0">
               <div className="text-sm font-extrabold">{TITLE[sale.status]}</div>

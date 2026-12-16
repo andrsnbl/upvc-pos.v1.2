@@ -1,6 +1,8 @@
 "use client";
 
 import { useStore } from "@/lib/store";
+import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 export default function AppHeader() {
   const { db, mode, ownerAuthed, requestSwitchMode, logoutOwner } = useStore();
@@ -10,13 +12,7 @@ export default function AppHeader() {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 shrink-0">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <rect x="4" y="3" width="16" height="18" rx="2" />
-              <line x1="12" y1="3" x2="12" y2="21" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-            </svg>
-          </div>
+          <Logo logo={db.settings.logo} name={db.settings.storeName} className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
           <div className="min-w-0 leading-tight">
             <div className="text-sm sm:text-[15px] font-bold text-slate-900 truncate max-w-[150px] sm:max-w-xs">
               {db.settings.storeName}
@@ -26,7 +22,8 @@ export default function AppHeader() {
         </div>
 
         {/* Navigasi + akun */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
+          <ThemeToggle />
           <nav className="flex items-center bg-slate-100 p-1 rounded-xl" aria-label="Pilih tampilan">
             <button
               type="button"

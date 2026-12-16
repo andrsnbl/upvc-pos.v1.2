@@ -68,6 +68,8 @@ export interface Settings {
   minAreaSqm: number;
   storeAddress?: string;
   storePhone?: string;
+  /** Logo toko: data URL PNG/JPEG/WebP kecil (lihat lib/image.ts). Kosong = ikon bawaan. */
+  logo?: string;
 }
 
 export interface Database {

@@ -35,6 +35,8 @@ Bila tiga variabel lingkungan Supabase kosong, aplikasi otomatis memakai mode la
    tempel, klik **Run**. Harus muncul `Success`.
 3. Query baru lagi: salin isi `supabase/seed.sql` (harga & produk contoh), **Run**.
    Ubah harga sesuai toko Anda nanti lewat Panel Owner.
+4. Query baru lagi: salin isi `supabase/migrations/20261216000000_add_logo.sql`, **Run**.
+   Ini menambah kolom logo toko (menu Panel Owner > Pengaturan > Logo Toko). Aman dijalankan ulang.
 
 Hasil: tabel `settings, products, colors, glass, addons, sales, owners`, fungsi `create_sale`,
 `replace_all_data`, `is_owner`, dan seluruh kebijakan RLS.

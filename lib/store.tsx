@@ -11,6 +11,7 @@ import {
 } from "react";
 import { STORAGE_KEY, cloneDefault } from "./defaultData";
 import { nextInvoiceId } from "./invoice";
+import { isValidLogo } from "./image";
 import { OWNER_EMAIL, getSupabase, isSupabaseConfigured } from "./supabase";
 import * as remote from "./remote";
 import {
@@ -77,6 +78,8 @@ interface StoreCtx {
   deleteSale: (id: string) => void;
 
   // Pengaturan
+  /** Ganti logo toko (data URL dari lib/image.ts), atau null untuk memakai ikon bawaan. */
+  setLogo: (logo: string | null) => void;
   saveSettings: (
     s: Pick<Settings, "storeName" | "minAreaSqm"> &
       Partial<Pick<Settings, "storeAddress" | "storePhone">>
@@ -127,7 +130,7 @@ function loadDatabase(): Database {
         return {
           ...cloneDefault(),
           ...parsed,
-          settings: { ...cloneDefault().settings, ...(parsed.settings || {}) },
+          settings: sanitizeSettings({ ...cloneDefault().settings, ...(parsed.settings || {}) }),
           sales: Array.isArray(parsed.sales) ? parsed.sales : [],
         };
       }
@@ -148,6 +151,14 @@ const ENTITY_KEY = {
 } as const;
 
 const REMOTE = isSupabaseConfigured;
+
+/** Buang logo yang tidak valid (data rusak/terlalu besar) agar tidak merusak tampilan. */
+function sanitizeSettings(s: Settings): Settings {
+  if (s.logo === undefined || isValidLogo(s.logo)) return s;
+  const { logo: _bad, ...rest } = s;
+  void _bad;
+  return rest;
+}
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : "Terjadi kesalahan tak dikenal.";
@@ -499,6 +510,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [db.settings, persist, showToast]
   );
 
+  const setLogo = useCallback(
+    (logo: string | null) => {
+      const { logo: _old, ...rest } = db.settings;
+      void _old;
+      const next: Settings = logo ? { ...rest, logo } : rest;
+      setDb((d) => ({ ...d, settings: next }));
+      if (REMOTE) void persist(() => remote.saveSettingsRemote(next));
+      showToast(logo ? "Logo toko diperbarui." : "Logo dihapus. Memakai ikon bawaan.");
+    },
+    [db.settings, persist, showToast]
+  );
+
   const clearSales = useCallback(() => {
     openConfirm(
       "Hapus Semua Riwayat Transaksi",
@@ -587,6 +610,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       markSaleAsPaid,
       deleteSale,
       saveSettings,
+      setLogo,
       resetDemo,
       clearSales,
       restoreBackup,
@@ -600,7 +624,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       hydrated, loadError, reloadVoid, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
       loginOpen, loginOwner, setupOwner, changeOwnerPassword, logoutOwner,
       saveEntity, deleteEntity, createSale, markSaleAsPaid,
-      deleteSale, saveSettings, resetDemo, clearSales, restoreBackup, toast, showToast,
+      deleteSale, saveSettings, setLogo, resetDemo, clearSales, restoreBackup, toast, showToast,
       confirm, openConfirm, closeConfirm,
     ]
   );

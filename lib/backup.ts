@@ -1,3 +1,4 @@
+import { isValidLogo } from "./image";
 import type {
   Addon,
   ColorOption,
@@ -185,6 +186,7 @@ export function parseBackup(text: string): ParseResult {
           minAreaSqm: s.minAreaSqm as number,
           storeAddress: isStr(s.storeAddress) ? s.storeAddress : "",
           storePhone: isStr(s.storePhone) ? s.storePhone : "",
+          ...(isValidLogo(s.logo) ? { logo: s.logo } : {}),
         },
         products,
         colors,

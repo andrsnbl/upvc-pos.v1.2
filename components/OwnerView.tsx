@@ -5,6 +5,8 @@ import { useStore } from "@/lib/store";
 import { formatRp } from "@/lib/format";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth";
 import { buildSalesCsv } from "@/lib/csv";
+import { fileToLogoDataUrl } from "@/lib/image";
+import Logo from "./Logo";
 import { backupFileName, buildBackup, parseBackup } from "@/lib/backup";
 import type { CrudEntity, Sale } from "@/lib/types";
 import CrudModal from "./CrudModal";
@@ -39,10 +41,26 @@ function Icon({ d, className = "w-4 h-4" }: { d: string; className?: string }) {
 export default function OwnerView() {
   const {
     db, deleteEntity, markSaleAsPaid, deleteSale, saveSettings, resetDemo, clearSales,
-    restoreBackup, showToast, changeOwnerPassword, logoutOwner, isRemote,
+    restoreBackup, showToast, changeOwnerPassword, logoutOwner, isRemote, setLogo,
   } = useStore();
 
   const backupInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+
+  async function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // izinkan memilih berkas yang sama lagi
+    if (!file) return;
+    setLogoBusy(true);
+    try {
+      setLogo(await fileToLogoDataUrl(file));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memproses gambar.", 5000);
+    } finally {
+      setLogoBusy(false);
+    }
+  }
   const [tab, setTab] = useState<Tab>("products");
   const [crud, setCrud] = useState<{ entity: CrudEntity; id: string | null } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -439,6 +457,28 @@ export default function OwnerView() {
               <div>
                 <h3 className="text-base font-bold text-slate-900">Identitas Toko &amp; Rumus</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Tampil di header dan nota, serta menentukan aturan luas minimum.</p>
+              </div>
+              <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <Logo logo={db.settings.logo} name={db.settings.storeName} className="w-16 h-16 shrink-0" />
+                <div className="min-w-0 space-y-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">Logo Toko</div>
+                    <p className="text-[11px] text-slate-500">
+                      PNG, JPG, atau WebP (maks 5 MB). Otomatis diperkecil. Tampil di header dan nota.
+                    </p>
+                  </div>
+                  <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPickLogo} className="hidden" aria-label="Pilih berkas logo" />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={logoBusy} onClick={() => logoInputRef.current?.click()} className={btnGhost}>
+                      {logoBusy ? "Memproses…" : db.settings.logo ? "Ganti Logo…" : "Unggah Logo…"}
+                    </button>
+                    {db.settings.logo && (
+                      <button type="button" onClick={() => setLogo(null)} className={btnGhost}>
+                        Hapus Logo
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
               <form onSubmit={submitSettings} className="space-y-4">
                 <div>
