@@ -37,6 +37,9 @@ Bila tiga variabel lingkungan Supabase kosong, aplikasi otomatis memakai mode la
    Ubah harga sesuai toko Anda nanti lewat Panel Owner.
 4. Query baru lagi: salin isi `supabase/migrations/20261216000000_add_logo.sql`, **Run**.
    Ini menambah kolom logo toko (menu Panel Owner > Pengaturan > Logo Toko). Aman dijalankan ulang.
+5. Query baru lagi: salin isi `supabase/migrations/20261223000000_harden_create_sale.sql`, **Run**.
+   Ini membatasi fungsi pembuat transaksi kasir: ukuran data, maksimal 20 transaksi/menit
+   (300/jam) untuk seluruh toko, dan total tagihan harus sama dengan jumlah item.
 
 Hasil: tabel `settings, products, colors, glass, addons, sales, owners`, fungsi `create_sale`,
 `replace_all_data`, `is_owner`, dan seluruh kebijakan RLS.
@@ -185,3 +188,18 @@ Catatan: data toko ada di Supabase, jadi saat tidak ada internet aplikasi hanya 
 "Tidak ada koneksi" atau salinan terakhir halaman; harga dan transaksi tidak bisa dimuat/disimpan.
 Permintaan ke Supabase tidak pernah disimpan di cache perangkat. Setelah update, tutup lalu buka lagi
 aplikasi agar versi terbaru dipakai.
+
+## Pengaturan keamanan yang disarankan
+
+Di Supabase Dashboard > **Authentication**:
+- **Sign In / Providers**: matikan **Allow new users to sign up**.
+- **Password**: naikkan *Minimum password length* menjadi 10 atau lebih; aktifkan *Leaked password
+  protection* bila tersedia di paket Anda. Pakai kata sandi Owner yang panjang dan unik.
+
+Catatan: aplikasi mengirim header keamanan (CSP, anti-iframe, dll). CSP mengizinkan koneksi hanya ke
+situs sendiri dan alamat Supabase dari `NEXT_PUBLIC_SUPABASE_URL` **saat build**, jadi bila alamat
+Supabase diganti, lakukan Redeploy.
+
+Batas yang masih ada: kasir tanpa login berarti harga satuan dihitung di browser. Server memastikan
+angkanya konsisten dan membatasi laju, tetapi tidak bisa menjamin harga satuan sama dengan daftar harga
+Owner. Bila toko memerlukan kontrol penuh (mis. banyak kasir), minta fitur login kasir.

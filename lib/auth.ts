@@ -5,7 +5,7 @@
 
 export const CRED_KEY = "upvc_owner_cred_v1";
 export const SESSION_KEY = "upvc_owner_session_v1";
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 10;
 
 // Pembatasan percobaan login. Disimpan di localStorage agar tidak reset saat
 // modal ditutup atau halaman dimuat ulang. Ini hanya memperlambat salah ketik

@@ -41,6 +41,13 @@ const isNum = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 const isNonNeg = (v: unknown): v is number => isNum(v) && v >= 0;
 
+// Batas yang sama dengan aturan di database (supabase/migrations), agar berkas yang
+// lolos di sini juga diterima saat dipulihkan ke Supabase.
+const idOk = (v: unknown): v is string => isStr(v) && v.length >= 1 && v.length <= 60;
+const nameOk = (v: unknown, max = 200): v is string =>
+  isStr(v) && v.trim().length >= 1 && v.length <= max;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
 const CATEGORIES = ["Pintu", "Jendela"];
 const TYPES = ["Swing", "Sliding", "Fixed"];
 const STATUSES = ["Penawaran", "DP", "Lunas"];
@@ -66,10 +73,12 @@ function ensureUniqueIds(items: { id: string }[], name: string) {
 
 function toProduct(v: unknown, i: number): Product {
   if (
-    !isObj(v) || !isStr(v.id) || !isStr(v.name) ||
+    !isObj(v) || !idOk(v.id) || !nameOk(v.name) ||
     !CATEGORIES.includes(v.category as string) ||
     !TYPES.includes(v.type as string) ||
-    !isNonNeg(v.leaves) || !isNonNeg(v.pricePerSqm)
+    !isNonNeg(v.leaves) || !Number.isInteger(v.leaves) || v.leaves > 20 ||
+    !isNonNeg(v.pricePerSqm) ||
+    (isStr(v.desc) && v.desc.length > 500)
   ) fail(`Data produk ke-${i + 1} tidak valid.`);
   return {
     id: v.id as string,
@@ -83,26 +92,26 @@ function toProduct(v: unknown, i: number): Product {
 }
 
 function toColor(v: unknown, i: number): ColorOption {
-  if (!isObj(v) || !isStr(v.id) || !isStr(v.name) || !isStr(v.hex) || !isNonNeg(v.extraPerSqm))
+  if (!isObj(v) || !idOk(v.id) || !nameOk(v.name) || !isStr(v.hex) || !HEX.test(v.hex) || !isNonNeg(v.extraPerSqm))
     fail(`Data warna ke-${i + 1} tidak valid.`);
   return { id: v.id as string, name: v.name as string, hex: v.hex as string, extraPerSqm: v.extraPerSqm as number };
 }
 
 function toGlass(v: unknown, i: number): GlassOption {
-  if (!isObj(v) || !isStr(v.id) || !isStr(v.name) || !isNonNeg(v.pricePerSqm))
+  if (!isObj(v) || !idOk(v.id) || !nameOk(v.name) || !isNonNeg(v.pricePerSqm))
     fail(`Data kaca ke-${i + 1} tidak valid.`);
   return { id: v.id as string, name: v.name as string, pricePerSqm: v.pricePerSqm as number };
 }
 
 function toAddon(v: unknown, i: number): Addon {
-  if (!isObj(v) || !isStr(v.id) || !isStr(v.name) || !isStr(v.unit) || !isNonNeg(v.price))
+  if (!isObj(v) || !idOk(v.id) || !nameOk(v.name) || !nameOk(v.unit, 30) || !isNonNeg(v.price))
     fail(`Data aksesoris ke-${i + 1} tidak valid.`);
   return { id: v.id as string, name: v.name as string, unit: v.unit as string, price: v.price as number };
 }
 
 function toSaleItem(v: unknown, sid: string): SaleItem {
   if (
-    !isObj(v) || !isStr(v.productName) ||
+    !isObj(v) || !isStr(v.productName) || v.productName.length > 500 ||
     !isNonNeg(v.widthCm) || !isNonNeg(v.heightCm) || !isNonNeg(v.billedArea) ||
     !isNonNeg(v.qty) || !isNonNeg(v.unitPrice) || !isNonNeg(v.subtotal)
   ) fail(`Item pada transaksi ${sid} tidak valid.`);
@@ -122,9 +131,12 @@ function toSaleItem(v: unknown, sid: string): SaleItem {
 
 function toSale(v: unknown, i: number): Sale {
   if (
-    !isObj(v) || !isStr(v.id) || !isStr(v.date) || !isStr(v.customerName) ||
+    !isObj(v) || !isStr(v.id) || v.id.length < 1 || v.id.length > 60 ||
+    !isStr(v.date) || v.date.length > 40 || !nameOk(v.customerName) ||
+    (isStr(v.customerPhone) && v.customerPhone.length > 40) ||
     !STATUSES.includes(v.status as string) ||
-    !isNonNeg(v.grandTotal) || !isNonNeg(v.dpPaid) || !Array.isArray(v.items)
+    !isNonNeg(v.grandTotal) || !isNonNeg(v.dpPaid) || v.dpPaid > v.grandTotal ||
+    !Array.isArray(v.items) || v.items.length < 1 || v.items.length > 200
   ) fail(`Data transaksi ke-${i + 1} tidak valid.`);
   const id = v.id as string;
   return {
@@ -159,7 +171,12 @@ export function parseBackup(text: string): ParseResult {
       fail("Berkas ini bukan cadangan uPVC Master POS.");
 
     const s = root.settings;
-    if (!isObj(s) || !isStr(s.storeName) || !isNum(s.minAreaSqm) || s.minAreaSqm <= 0)
+    if (
+      !isObj(s) || !nameOk(s.storeName, 120) || !isNum(s.minAreaSqm) ||
+      s.minAreaSqm < 0.1 || s.minAreaSqm > 10 ||
+      (isStr(s.storeAddress) && s.storeAddress.length > 300) ||
+      (isStr(s.storePhone) && s.storePhone.length > 40)
+    )
       fail('Bagian "settings" tidak valid.');
 
     const products = list(root.products, "products").map(toProduct);
