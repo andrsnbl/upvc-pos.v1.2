@@ -1,12 +1,26 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./dark.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import PwaRegister from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
   title: "uPVC Master POS — Sistem Kasir & Admin Toko uPVC",
   description:
     "Kalkulator harga custom uPVC dan panel admin toko: master data, penjualan, dan pelunasan.",
+  applicationName: "uPVC Master POS",
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+  appleWebApp: { capable: true, title: "uPVC POS", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#4f46e5",
 };
 
 export default function RootLayout({
@@ -31,6 +45,7 @@ export default function RootLayout({
       </head>
       <body className="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col font-sans">
         {children}
+        <PwaRegister />
       </body>
     </html>
   );

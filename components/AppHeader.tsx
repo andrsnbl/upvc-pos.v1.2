@@ -3,6 +3,7 @@
 import { useStore } from "@/lib/store";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
+import InstallButton from "./InstallButton";
 
 export default function AppHeader() {
   const { db, mode, ownerAuthed, requestSwitchMode, logoutOwner } = useStore();
@@ -23,6 +24,7 @@ export default function AppHeader() {
 
         {/* Navigasi + akun */}
         <div className="flex items-center gap-1.5 sm:gap-3">
+          <InstallButton />
           <ThemeToggle />
           <nav className="flex items-center bg-slate-100 p-1 rounded-xl" aria-label="Pilih tampilan">
             <button

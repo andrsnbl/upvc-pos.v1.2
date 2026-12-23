@@ -172,3 +172,16 @@ nomor tertinggi yang ada.
 | Kasir gagal menyimpan: pesan dari server | Isian tidak lolos aturan (mis. DP harus > 0 dan < total). Perbaiki isian. |
 | Riwayat kosong padahal ada transaksi | Anda belum login sebagai Owner (kasir memang tidak bisa membaca riwayat). |
 | Perubahan variabel lingkungan tidak berlaku | Perlu **Redeploy**; nilai `NEXT_PUBLIC_*` ditanam saat build. |
+
+## Pasang sebagai aplikasi (PWA)
+
+Setelah situs berjalan lewat HTTPS (Vercel otomatis HTTPS), aplikasi bisa dipasang:
+
+- **Laptop (Chrome / Edge):** klik tombol **Pasang** di header, atau ikon pasang di ujung kanan kolom alamat.
+- **Android (Chrome):** menu ⋮ > **Instal aplikasi** / **Tambahkan ke layar utama**, atau tombol **Pasang** di header.
+- **iPhone/iPad (Safari):** tombol Bagikan > **Tambah ke Layar Utama** (tombol Pasang tidak tersedia di Safari).
+
+Catatan: data toko ada di Supabase, jadi saat tidak ada internet aplikasi hanya menampilkan layar
+"Tidak ada koneksi" atau salinan terakhir halaman; harga dan transaksi tidak bisa dimuat/disimpan.
+Permintaan ke Supabase tidak pernah disimpan di cache perangkat. Setelah update, tutup lalu buka lagi
+aplikasi agar versi terbaru dipakai.
