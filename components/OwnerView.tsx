@@ -12,31 +12,33 @@ import type { CrudEntity, Sale } from "@/lib/types";
 import CrudModal from "./CrudModal";
 import NotaModal from "./NotaModal";
 import { PasswordInput } from "./Modals";
+import Icon, { type IconName } from "./Icon";
+import { daysAgo, dailyOmzet, periodStats, remainingOf, saleTime, waNumber, type Period } from "@/lib/stats";
 import { ModalShell, btnGhost, btnPrimary, card, inputCls, labelCls } from "./ui";
 
-type Tab = "products" | "colors" | "glass" | "addons" | "sales" | "settings";
+type Tab = "overview" | "sales" | "products" | "colors" | "glass" | "addons" | "settings";
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: "products", label: "Produk Set", icon: "M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm8-2v16M4 12h16" },
-  { key: "colors", label: "Warna Profil", icon: "M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" },
-  { key: "glass", label: "Variasi Kaca", icon: "M4 5a1 1 0 011-1h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm4 3l8 8m-8-2l6-6" },
-  { key: "addons", label: "Aksesoris & Jasa", icon: "M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" },
-  { key: "sales", label: "Penjualan", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" },
-  { key: "settings", label: "Pengaturan", icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z" },
+const NAV: { group: string; items: { key: Tab; label: string; icon: IconName }[] }[] = [
+  { group: "", items: [
+    { key: "overview", label: "Ringkasan", icon: "home" },
+    { key: "sales", label: "Penjualan", icon: "receipt" },
+  ] },
+  { group: "MASTER DATA", items: [
+    { key: "products", label: "Produk set", icon: "box" },
+    { key: "colors", label: "Warna profil", icon: "palette" },
+    { key: "glass", label: "Variasi kaca", icon: "glass" },
+    { key: "addons", label: "Aksesoris & jasa", icon: "wrench" },
+  ] },
+  { group: "SISTEM", items: [
+    { key: "settings", label: "Pengaturan & cadangan", icon: "settings" },
+  ] },
 ];
+const ALL_TABS = NAV.flatMap((g) => g.items);
 
 const BTN_EDIT =
   "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-semibold transition";
 const BTN_DEL =
   "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold transition";
-
-function Icon({ d, className = "w-4 h-4" }: { d: string; className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d={d} />
-    </svg>
-  );
-}
 
 export default function OwnerView() {
   const {
@@ -61,14 +63,16 @@ export default function OwnerView() {
       setLogoBusy(false);
     }
   }
-  const [tab, setTab] = useState<Tab>("products");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [period, setPeriod] = useState<Period>("week");
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [crud, setCrud] = useState<{ entity: CrudEntity; id: string | null } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [printId, setPrintId] = useState<string | null>(null);
 
   const [searchProducts, setSearchProducts] = useState("");
   const [searchSales, setSearchSales] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "DP" | "Lunas" | "Penawaran">("ALL");
 
   const [storeName, setStoreName] = useState(db.settings.storeName);
   const [minArea, setMinArea] = useState(String(db.settings.minAreaSqm));
@@ -89,13 +93,22 @@ export default function OwnerView() {
     setStorePhone(db.settings.storePhone ?? "");
   }, [db.settings.storeName, db.settings.minAreaSqm, db.settings.storeAddress, db.settings.storePhone]);
 
-  // ---- KPI ----
-  const dealSales = db.sales.filter((s) => s.status === "DP" || s.status === "Lunas");
-  const totalOmzet = dealSales.reduce((sum, s) => sum + s.grandTotal, 0);
-  const totalReceivable = db.sales
-    .filter((s) => s.status === "DP")
-    .reduce((sum, s) => sum + Math.max(0, s.grandTotal - s.dpPaid), 0);
-  const masterTotal = db.products.length + db.colors.length + db.glass.length + db.addons.length;
+  // ---- Ringkasan ----
+  const now = new Date();
+  const stats = periodStats(db.sales, period, now);
+  const daily = dailyOmzet(db.sales, 14, now);
+  const dailyMax = Math.max(1, ...daily.map((d) => d.total));
+  const totalReceivable = db.sales.reduce((sum, s) => sum + remainingOf(s), 0);
+  const dueList = db.sales
+    .filter((s) => remainingOf(s) > 0)
+    .sort((x, y) => (saleTime(x)?.getTime() ?? 0) - (saleTime(y)?.getTime() ?? 0))
+    .slice(0, 4);
+  const statusCounts = {
+    ALL: db.sales.length,
+    DP: db.sales.filter((s) => s.status === "DP").length,
+    Lunas: db.sales.filter((s) => s.status === "Lunas").length,
+    Penawaran: db.sales.filter((s) => s.status === "Penawaran").length,
+  };
 
   const counts: Partial<Record<Tab, number>> = {
     products: db.products.length,
@@ -104,6 +117,43 @@ export default function OwnerView() {
     addons: db.addons.length,
     sales: db.sales.length,
   };
+
+  function remindWa(s: Sale) {
+    const num = waNumber(s.customerPhone);
+    if (!num) {
+      showToast("Nomor WhatsApp pelanggan belum valid.");
+      return;
+    }
+    const text =
+      `Halo ${s.customerName}, kami dari ${db.settings.storeName}.\n` +
+      `Mengingatkan tagihan nota ${s.id}: total ${formatRp(s.grandTotal)}, sudah dibayar ${formatRp(s.dpPaid)}, ` +
+      `sisa *${formatRp(remainingOf(s))}*.\nTerima kasih.`;
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  }
+
+  function openMenu(e: React.MouseEvent<HTMLButtonElement>, id: string) {
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(8, Math.min(window.innerWidth - 208, r.right - 200));
+    const y = r.bottom + 6 + 230 > window.innerHeight ? Math.max(8, r.top - 236) : r.bottom + 6;
+    setMenu({ id, x, y });
+  }
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    // Hanya scroll halaman yang menutup menu (scroll tabel ke samping tidak).
+    const onScroll = (e: Event) => e.target === document && close();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", key);
+    };
+  }, [menu]);
 
   const filteredProducts = db.products.filter((p) => {
     const q = searchProducts.toLowerCase();
@@ -219,79 +269,137 @@ export default function OwnerView() {
     </button>
   );
 
+  const menuSale = menu ? db.sales.find((x) => x.id === menu.id) : null;
+  const deltaTxt =
+    stats.deltaPct === null
+      ? `Belum ada pembanding (${stats.compareLabel})`
+      : `${stats.deltaPct >= 0 ? "▲" : "▼"} ${Math.abs(stats.deltaPct)}% vs ${stats.compareLabel}`;
+
   return (
-    <div className="flex-1 flex flex-col lg:flex-row bg-slate-50">
+    <div className="flex-1 flex flex-col lg:flex-row u-page">
       {/* Sidebar desktop */}
-      <aside className="hidden lg:flex w-64 shrink-0 bg-white border-r border-slate-200/70 flex-col justify-between p-4 sticky top-16 self-start h-[calc(100vh-4rem)]">
-        <div className="space-y-5">
-          <div className="px-2 pt-1">
-            <h2 className="text-sm font-bold text-slate-900">Panel Owner</h2>
-            <p className="text-[11px] text-slate-500">Kelola master data &amp; penjualan</p>
-          </div>
-          <nav className="space-y-1">
-            {TABS.map((t, i) => (
-              <div key={t.key}>
-                {i === 4 && <div className="h-px bg-slate-100 my-3" />}
-                <button
-                  type="button"
-                  onClick={() => setTab(t.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition ${
-                    tab === t.key
-                      ? "bg-indigo-50 text-indigo-700"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon d={t.icon} className="w-[18px] h-[18px] shrink-0" />
-                  <span className="flex-1 text-left">{t.label}</span>
-                  {counts[t.key] !== undefined && (
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${tab === t.key ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500"}`}>
-                      {counts[t.key]}
-                    </span>
-                  )}
+      <aside className="hidden lg:flex w-64 shrink-0 u-side flex-col justify-between p-3 sticky top-16 self-start h-[calc(100vh-4rem)] overflow-y-auto">
+        <nav aria-label="Menu Owner">
+          {NAV.map((g, gi) => (
+            <div key={gi}>
+              {g.group ? <div className="u-sidegroup">{g.group}</div> : <div className="pt-2" />}
+              {g.items.map((t) => (
+                <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-current={tab === t.key ? "page" : undefined} className={`u-sideitem ${tab === t.key ? "on" : ""}`}>
+                  <Icon name={t.icon} size={18} />
+                  <span>{t.label}</span>
+                  {counts[t.key] !== undefined && <span className="u-count">{counts[t.key]}</span>}
                 </button>
-              </div>
-            ))}
-          </nav>
-        </div>
-        <button
-          type="button"
-          onClick={logoutOwner}
-          className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
-        >
-          <Icon d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          Keluar dari Owner
+              ))}
+            </div>
+          ))}
+        </nav>
+        <button type="button" onClick={logoutOwner} className="u-sideitem" style={{ color: "var(--bad)" }}>
+          <Icon name="logout" size={18} /> Keluar dari Owner
         </button>
       </aside>
 
-      <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 space-y-5">
+      <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 space-y-5 max-w-[1400px]">
         {/* Navigasi mobile */}
         <div className="lg:hidden -mx-3 px-3 overflow-x-auto">
-          <div className="flex gap-2 w-max pb-1">
-            {TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                  tab === t.key ? "bg-indigo-600 text-white shadow-sm" : "bg-white border border-slate-200 text-slate-600"
-                }`}
-              >
-                {t.label}
+          <div className="flex gap-2 w-max pb-1" role="tablist" aria-label="Menu Owner">
+            {ALL_TABS.map((t) => (
+              <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`u-chip ${tab === t.key ? "on" : ""}`}>
+                <Icon name={t.icon} size={14} /> {t.label.replace(" & cadangan", "")}
               </button>
             ))}
-            <button type="button" onClick={logoutOwner} className="px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap bg-white border border-rose-200 text-rose-600">
-              Keluar
-            </button>
+            <button type="button" onClick={logoutOwner} className="u-chip" style={{ color: "var(--bad)" }}>Keluar</button>
           </div>
         </div>
 
-        {/* KPI */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-          <Kpi label="Total Omzet" value={formatRp(totalOmzet)} sub="Transaksi DP & Lunas" tone="emerald" icon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <Kpi label="Pesanan Deal" value={`${dealSales.length} pesanan`} sub={`${db.sales.length} rekaman termasuk penawaran`} tone="indigo" icon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          <Kpi label="Piutang DP" value={formatRp(totalReceivable)} sub="Menunggu pelunasan" tone="amber" icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <Kpi label="Item Master" value={`${masterTotal} item`} sub="Produk, warna, kaca, aksesoris" tone="violet" icon="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-        </div>
+        {/* RINGKASAN */}
+        {tab === "overview" && (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">Ringkasan</h1>
+                <p className="text-sm u-muted mt-0.5">Performa penjualan toko Anda.</p>
+              </div>
+              <div className="u-seg" role="group" aria-label="Periode">
+                {([["today", "Hari ini"], ["week", "7 hari"], ["month", "Bulan ini"]] as [Period, string][]).map(([k, l]) => (
+                  <button key={k} type="button" className={period === k ? "on" : ""} aria-pressed={period === k} onClick={() => setPeriod(k)}>{l}</button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+              <div className="u-card u-kpi">
+                <div className="flex items-center justify-between"><span className="text-xs font-bold u-muted">Omzet</span><span className="ico ok"><Icon name="trend" size={16} /></span></div>
+                <div className="text-lg sm:text-2xl font-extrabold u-mono truncate" data-testid="kpi-omzet">{formatRp(stats.omzet)}</div>
+                <span className="text-[11.5px] font-semibold" style={{ color: stats.deltaPct === null ? "var(--muted)" : stats.deltaPct >= 0 ? "var(--ok)" : "var(--bad)" }}>{deltaTxt}</span>
+              </div>
+              <div className="u-card u-kpi">
+                <div className="flex items-center justify-between"><span className="text-xs font-bold u-muted">Pesanan deal</span><span className="ico pri"><Icon name="receipt" size={16} /></span></div>
+                <div className="text-lg sm:text-2xl font-extrabold u-mono">{stats.dealCount}</div>
+                <span className="text-[11.5px] u-muted">{stats.lunasCount} lunas · {stats.dpCount} DP</span>
+              </div>
+              <div className="u-card u-kpi">
+                <div className="flex items-center justify-between"><span className="text-xs font-bold u-muted">Piutang DP</span><span className="ico warn"><Icon name="bell" size={16} /></span></div>
+                <div className="text-lg sm:text-2xl font-extrabold u-mono truncate" data-testid="kpi-piutang">{formatRp(totalReceivable)}</div>
+                <span className="text-[11.5px] u-muted">Seluruh tagihan belum lunas</span>
+              </div>
+              <div className="u-card u-kpi">
+                <div className="flex items-center justify-between"><span className="text-xs font-bold u-muted">Konversi</span><span className="ico pri"><Icon name="check" size={16} /></span></div>
+                <div className="text-lg sm:text-2xl font-extrabold u-mono">{stats.conversionPct === null ? "—" : `${stats.conversionPct}%`}</div>
+                <span className="text-[11.5px] u-muted">{stats.dealCount} deal dari {stats.dealCount + stats.offerCount} transaksi</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-4">
+              <section className="u-card p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="u-h2">Omzet 14 hari terakhir</h2>
+                  <span className="text-[11.5px] u-muted">DP &amp; Lunas</span>
+                </div>
+                <div className="u-bars" role="img" aria-label={`Grafik omzet 14 hari terakhir, tertinggi ${formatRp(dailyMax)}`}>
+                  {daily.map((d, i) => (
+                    <div key={i} className={`u-bar1 ${i === daily.length - 1 ? "last" : ""}`} title={`${d.date.getDate()}/${d.date.getMonth() + 1}: ${formatRp(d.total)}`}>
+                      <i style={{ height: `${Math.max(2, Math.round((d.total / dailyMax) * 100))}%`, opacity: d.total === 0 ? 0.35 : 1 }} />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between text-[11px] u-muted">
+                  <span>{daily[0].date.getDate()}/{daily[0].date.getMonth() + 1}</span>
+                  <span>Hari ini</span>
+                </div>
+              </section>
+
+              <section className="u-card p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="u-h2">Perlu ditagih</h2>
+                  <button type="button" className="text-xs font-bold" style={{ color: "var(--pri-text)", background: "transparent", border: 0, cursor: "pointer" }} onClick={() => { setStatusFilter("DP"); setTab("sales"); }}>Lihat semua</button>
+                </div>
+                {dueList.length === 0 ? (
+                  <div className="u-note ok"><Icon name="check" size={16} /> Tidak ada tagihan tertunda.</div>
+                ) : (
+                  <ul className="space-y-2">
+                    {dueList.map((s) => {
+                      const d = daysAgo(saleTime(s), now);
+                      return (
+                        <li key={s.id} className="flex items-center gap-3 p-2.5 rounded-xl" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
+                          <button type="button" className="min-w-0 flex-1 text-left" style={{ background: "transparent", border: 0, cursor: "pointer", color: "inherit" }} onClick={() => setDetailId(s.id)}>
+                            <div className="font-bold text-[13px] truncate">{s.customerName}</div>
+                            <div className="text-[11.5px] u-muted">{s.id}{d !== null ? ` · ${d === 0 ? "hari ini" : `${d} hari lalu`}` : ""}</div>
+                          </button>
+                          <div className="text-right shrink-0">
+                            <div className="font-extrabold text-[13px] u-mono" style={{ color: "var(--warn)" }}>{formatRp(remainingOf(s))}</div>
+                            <button type="button" className="u-btn sm wa" style={{ height: 28, marginTop: 4, padding: "0 10px" }} onClick={() => remindWa(s)}>
+                              <Icon name="chat" size={13} /> Ingatkan
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </>
+        )}
 
         {/* PRODUK */}
         {tab === "products" && (
@@ -376,78 +484,62 @@ export default function OwnerView() {
 
         {/* PENJUALAN */}
         {tab === "sales" && (
-          <Section
-            title="Rekap Penjualan & Pelunasan"
-            desc="Transaksi dari layar Kasir otomatis masuk ke sini."
-            action={
-              <button type="button" onClick={exportCsv} className={btnGhost}>
-                <Icon d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                Unduh CSV
-              </button>
-            }
-          >
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={searchSales}
-                onChange={(e) => setSearchSales(e.target.value)}
-                placeholder="Cari No. Nota atau nama pelanggan…"
-                className={`${inputCls} flex-1 min-w-[200px]`}
-              />
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputCls} w-auto`}>
-                <option value="ALL">Semua Status</option>
-                <option value="DP">DP (Belum Lunas)</option>
-                <option value="Lunas">Lunas</option>
-                <option value="Penawaran">Penawaran</option>
-              </select>
+          <section className="u-card p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold tracking-tight">Penjualan</h2>
+                <p className="text-xs u-muted">Transaksi dari layar Kasir otomatis masuk ke sini.</p>
+              </div>
+              <button type="button" onClick={exportCsv} className="u-btn sm"><Icon name="download" size={15} /> Unduh CSV</button>
             </div>
-            <Table head={["No. Nota", "Pelanggan", "Status", "Total", "Sisa Tagihan", "Aksi"]} right={[3, 4]} center={[5]}>
-              {filteredSales.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">Belum ada data transaksi yang cocok.</td>
-                </tr>
-              ) : (
-                filteredSales.map((s) => {
-                  const remaining = s.status === "DP" ? Math.max(0, s.grandTotal - s.dpPaid) : 0;
-                  const badge =
-                    s.status === "Lunas"
-                      ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                      : s.status === "DP"
-                      ? "bg-amber-50 text-amber-700 ring-amber-600/20"
-                      : "bg-slate-100 text-slate-600 ring-slate-500/20";
-                  return (
-                    <tr key={s.id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-4 py-3">
-                        <div className="font-mono font-bold text-indigo-700">{s.id}</div>
-                        <div className="text-[11px] text-slate-500">{s.date}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{s.customerName}</div>
-                        <div className="text-[11px] text-slate-500">{s.customerPhone} · {s.items.length} item</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset ${badge}`}>{s.status}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">{formatRp(s.grandTotal)}</td>
-                      <td className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${remaining > 0 ? "text-amber-600" : "text-slate-300"}`}>
-                        {remaining > 0 ? formatRp(remaining) : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => setDetailId(s.id)} className={BTN_EDIT}>Detail</button>
-                          <button type="button" onClick={() => setPrintId(s.id)} className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-semibold transition">Cetak</button>
-                          {s.status !== "Lunas" && (
-                            <button type="button" onClick={() => markSaleAsPaid(s.id)} className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-semibold transition">Lunaskan</button>
-                          )}
-                          <button type="button" onClick={() => deleteSale(s.id)} className={BTN_DEL} aria-label="Hapus transaksi">✕</button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </Table>
-          </Section>
+            <div className="flex flex-wrap items-center gap-2">
+              {(["ALL", "DP", "Lunas", "Penawaran"] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={statusFilter === k} onClick={() => setStatusFilter(k)} className={`u-chip ${statusFilter === k ? "on" : ""}`}>
+                  {k === "ALL" ? "Semua" : k} <span style={{ opacity: 0.7 }}>{statusCounts[k]}</span>
+                </button>
+              ))}
+              <div className="u-field sm flex-1 min-w-[200px] sm:max-w-xs sm:ml-auto">
+                <Icon name="search" size={15} />
+                <input type="search" value={searchSales} onChange={(e) => setSearchSales(e.target.value)} placeholder="Cari No. Nota atau pelanggan…" aria-label="Cari transaksi" />
+              </div>
+            </div>
+            <div className="overflow-x-auto rounded-xl" style={{ border: "1px solid var(--line)" }}>
+              <table className="u-table">
+                <thead>
+                  <tr><th>No. Nota</th><th>Pelanggan</th><th>Status</th><th className="r">Total</th><th className="r">Sisa tagihan</th><th aria-label="Aksi" /></tr>
+                </thead>
+                <tbody>
+                  {filteredSales.length === 0 ? (
+                    <tr><td colSpan={6} className="text-center u-muted" style={{ padding: 40 }}>Belum ada data transaksi yang cocok.</td></tr>
+                  ) : (
+                    filteredSales.map((s) => {
+                      const remaining = remainingOf(s);
+                      return (
+                        <tr key={s.id} className={`row ${detailId === s.id ? "sel" : ""}`} onClick={() => setDetailId(s.id)}>
+                          <td>
+                            <div className="font-bold u-mono" style={{ color: "var(--pri-text)" }}>{s.id}</div>
+                            <div className="text-[11px] u-muted">{s.date}</div>
+                          </td>
+                          <td>
+                            <div className="font-semibold">{s.customerName}</div>
+                            <div className="text-[11px] u-muted">{s.customerPhone} · {s.items.length} item</div>
+                          </td>
+                          <td><span className={`u-pill ${s.status === "Lunas" ? "ok" : s.status === "DP" ? "warn" : "gray"}`}>{s.status}</span></td>
+                          <td className="r font-bold u-mono whitespace-nowrap">{formatRp(s.grandTotal)}</td>
+                          <td className="r font-semibold u-mono whitespace-nowrap" style={{ color: remaining > 0 ? "var(--warn)" : "var(--muted)" }}>{remaining > 0 ? formatRp(remaining) : "—"}</td>
+                          <td className="r">
+                            <button type="button" className="u-iconbtn" style={{ width: 32, height: 32 }} aria-label={`Aksi untuk ${s.id}`} aria-haspopup="menu" onClick={(e) => openMenu(e, s.id)}>
+                              <Icon name="more" size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         )}
 
         {/* PENGATURAN */}
@@ -581,39 +673,35 @@ export default function OwnerView() {
       )}
 
       {detailSale && (
-        <SaleDetailModal
+        <SaleDrawer
           sale={detailSale}
+          now={now}
           onClose={() => setDetailId(null)}
-          onPrint={() => {
-            setDetailId(null);
-            setPrintId(detailSale.id);
-          }}
+          onPrint={() => { setDetailId(null); setPrintId(detailSale.id); }}
+          onPaid={() => { setDetailId(null); markSaleAsPaid(detailSale.id); }}
+          onRemind={() => remindWa(detailSale)}
+          onDelete={() => { setDetailId(null); deleteSale(detailSale.id); }}
         />
       )}
 
+      {menu && menuSale && (
+        <>
+          <div className="fixed inset-0 z-[69]" onClick={() => setMenu(null)} aria-hidden="true" />
+          <div className="u-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setDetailId(menuSale.id); }}><Icon name="list" size={16} /> Detail</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setPrintId(menuSale.id); }}><Icon name="print" size={16} /> Cetak nota</button>
+            {menuSale.status !== "Lunas" && (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); markSaleAsPaid(menuSale.id); }}><Icon name="check" size={16} /> Lunaskan</button>
+            )}
+            {remainingOf(menuSale) > 0 && (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); remindWa(menuSale); }}><Icon name="chat" size={16} /> Ingatkan via WA</button>
+            )}
+            <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(null); deleteSale(menuSale.id); }}><Icon name="x" size={16} /> Hapus</button>
+          </div>
+        </>
+      )}
+
       {printSale && <NotaModal sale={printSale} onClose={() => setPrintId(null)} />}
-    </div>
-  );
-}
-
-const TONES = {
-  emerald: "bg-emerald-50 text-emerald-600",
-  indigo: "bg-indigo-50 text-indigo-600",
-  amber: "bg-amber-50 text-amber-600",
-  violet: "bg-violet-50 text-violet-600",
-} as const;
-
-function Kpi({ label, value, sub, tone, icon }: { label: string; value: string; sub: string; tone: keyof typeof TONES; icon: string }) {
-  return (
-    <div className={`${card} p-4`}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500">{label}</span>
-        <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${TONES[tone]}`}>
-          <Icon d={icon} />
-        </span>
-      </div>
-      <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-2 truncate">{value}</div>
-      <span className="text-[11px] text-slate-400 mt-0.5 block truncate">{sub}</span>
     </div>
   );
 }
@@ -652,32 +740,80 @@ function Table({ head, right = [], center = [], children }: { head: string[]; ri
   );
 }
 
-function SaleDetailModal({ sale: s, onClose, onPrint }: { sale: Sale; onClose: () => void; onPrint: () => void }) {
-  const remaining = s.status === "DP" ? Math.max(0, s.grandTotal - s.dpPaid) : 0;
+function SaleDrawer({ sale: s, now, onClose, onPrint, onPaid, onRemind, onDelete }: { sale: Sale; now: Date; onClose: () => void; onPrint: () => void; onPaid: () => void; onRemind: () => void; onDelete: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+
+  const remaining = remainingOf(s);
+  const paid = s.status === "Lunas" ? s.grandTotal : s.dpPaid;
+  const pct = s.grandTotal > 0 ? Math.min(100, Math.round((paid / s.grandTotal) * 100)) : 0;
+  const d = daysAgo(saleTime(s), now);
   return (
-    <ModalShell title={`Nota ${s.id}`} subtitle={`${s.customerName} · ${s.date} · ${s.status}`} onClose={onClose} maxW="max-w-lg">
-      <div className="space-y-3 text-xs">
-        <p className="text-slate-500">WA: {s.customerPhone}</p>
-        {s.items.map((it, idx) => (
-          <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
-            <div className="font-bold text-slate-900">{idx + 1}. {it.productName} <span className="text-slate-500 font-medium">({it.qty} unit)</span></div>
-            <div className="text-slate-600">
-              {it.widthCm}×{it.heightCm} cm ({Number(it.billedArea).toFixed(2)} m²) · {it.colorName} · {it.glassName}
+    <>
+      <div className="u-overlay" onClick={onClose} aria-hidden="true" />
+      <aside className="u-drawer" role="dialog" aria-modal="true" aria-label={`Detail nota ${s.id}`}>
+        <div className="flex items-start justify-between gap-3 p-5" style={{ borderBottom: "1px solid var(--line)" }}>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base font-extrabold u-mono">{s.id}</h3>
+              <span className={`u-pill ${s.status === "Lunas" ? "ok" : s.status === "DP" ? "warn" : "gray"}`}>{s.status}</span>
             </div>
-            {it.addonsSummary !== "-" && <div className="text-slate-500">Tambahan: {it.addonsSummary}</div>}
-            <div className="text-right font-extrabold text-slate-900 pt-1">{formatRp(it.subtotal)}</div>
+            <p className="text-xs u-muted mt-1">{s.date}{d !== null && d > 0 ? ` · ${d} hari lalu` : ""}</p>
           </div>
-        ))}
-        <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-1">
-          <div className="flex justify-between text-slate-700"><span>Total Tagihan</span><span className="font-extrabold text-slate-900">{formatRp(s.grandTotal)}</span></div>
-          <div className="flex justify-between text-emerald-700"><span>Sudah Dibayar</span><span className="font-semibold">{formatRp(s.dpPaid)}</span></div>
-          <div className="flex justify-between text-amber-700"><span>Sisa Tagihan</span><span className="font-extrabold">{formatRp(remaining)}</span></div>
+          <button type="button" className="u-iconbtn" onClick={onClose} aria-label="Tutup"><Icon name="x" size={17} /></button>
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 pt-4">
-        <button type="button" onClick={onClose} className={btnGhost}>Tutup</button>
-        <button type="button" onClick={onPrint} className={btnPrimary}>Cetak Nota</button>
-      </div>
-    </ModalShell>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-bold"><span>Pembayaran</span><span className="u-mono">{pct}%</span></div>
+            <div className="u-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="u-note ok justify-between"><span>Dibayar</span><b className="u-mono">{formatRp(paid)}</b></div>
+              <div className={`u-note ${remaining > 0 ? "warn" : "info"} justify-between`}><span>Sisa</span><b className="u-mono">{formatRp(remaining)}</b></div>
+            </div>
+          </div>
+
+          <div>
+            <span className="u-lbl">Pelanggan</span>
+            <div className="font-bold text-sm">{s.customerName}</div>
+            <div className="text-xs u-muted">{s.customerPhone}</div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="u-lbl">Item ({s.items.length})</span>
+            {s.items.map((it, idx) => (
+              <div key={idx} className="p-3 rounded-xl space-y-1 text-xs" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
+                <div className="font-bold text-[13px]">{idx + 1}. {it.productName} <span className="u-muted font-medium">({it.qty} unit)</span></div>
+                <div className="u-muted">{it.widthCm}×{it.heightCm} cm ({Number(it.billedArea).toFixed(2)} m²) · {it.colorName} · {it.glassName}</div>
+                {it.addonsSummary !== "-" && <div className="u-muted">Tambahan: {it.addonsSummary}</div>}
+                <div className="text-right font-extrabold text-[13px] u-mono">{formatRp(it.subtotal)}</div>
+              </div>
+            ))}
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-sm font-bold">Total tagihan</span>
+              <span className="text-lg font-extrabold u-mono" style={{ color: "var(--pri-text)" }}>{formatRp(s.grandTotal)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-4 grid grid-cols-2 gap-2.5" style={{ borderTop: "1px solid var(--line)" }}>
+          {s.status !== "Lunas" && (
+            <button type="button" className="u-btn ok col-span-2" onClick={onPaid}><Icon name="check" size={16} /> Tandai lunas</button>
+          )}
+          <button type="button" className="u-btn" onClick={onPrint}><Icon name="print" size={16} /> Cetak nota</button>
+          {remaining > 0 ? (
+            <button type="button" className="u-btn wa" onClick={onRemind}><Icon name="chat" size={16} /> Ingatkan WA</button>
+          ) : (
+            <button type="button" className="u-btn danger" onClick={onDelete}><Icon name="x" size={16} /> Hapus</button>
+          )}
+          {remaining > 0 && (
+            <button type="button" className="u-btn danger col-span-2" onClick={onDelete}><Icon name="x" size={16} /> Hapus transaksi</button>
+          )}
+        </div>
+      </aside>
+    </>
   );
 }

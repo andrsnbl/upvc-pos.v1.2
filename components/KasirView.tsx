@@ -6,8 +6,14 @@ import { calculate } from "@/lib/calc";
 import { copyText, formatDateTime, formatRp } from "@/lib/format";
 import type { CartItem, Sale, SaleStatus } from "@/lib/types";
 import NotaModal from "./NotaModal";
+import Icon from "./Icon";
+import ProductArt from "./ProductArt";
 
-type Filter = "Semua" | "Pintu" | "Jendela";
+type Filter = "Semua" | "Pintu" | "Jendela" | "Swing" | "Sliding" | "Fixed";
+const FILTERS: Filter[] = ["Semua", "Pintu", "Jendela", "Swing", "Sliding", "Fixed"];
+const PRESETS: [number, number][] = [[90, 210], [80, 200], [100, 210], [120, 120], [150, 110]];
+const matchFilter = (p: { category: string; type: string }, f: Filter) =>
+  f === "Semua" || p.category === f || p.type === f;
 
 const MAX_DIM_CM = 3000;
 
@@ -17,7 +23,7 @@ function phoneDigits(v: string): string {
 }
 
 export default function KasirView() {
-  const { db, createSale, showToast } = useStore();
+  const { db, createSale, showToast, requestSwitchMode } = useStore();
 
   const [filter, setFilter] = useState<Filter>("Semua");
   const [productId, setProductId] = useState(db.products[0]?.id ?? "");
@@ -35,6 +41,8 @@ export default function KasirView() {
   const [dpAmount, setDpAmount] = useState("");
   const [printSale, setPrintSale] = useState<Sale | null>(null);
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<"kasir" | "keranjang">("kasir");
 
   // Pilihan yang sudah dihapus owner otomatis jatuh ke item pertama
   const product = db.products.find((p) => p.id === productId) ?? db.products[0];
@@ -62,8 +70,9 @@ export default function KasirView() {
     [wCm, hCm, qty, minArea, product, color, glass, db.addons, addonQtys]
   );
 
+  const needle = search.trim().toLowerCase();
   const visibleProducts = db.products.filter(
-    (p) => filter === "Semua" || p.category === filter
+    (p) => matchFilter(p, filter) && (!needle || `${p.name} ${p.category} ${p.type} ${p.desc}`.toLowerCase().includes(needle))
   );
 
   const phoneRequired = payStatus !== "Lunas";
@@ -74,6 +83,17 @@ export default function KasirView() {
 
   function adjustQty(delta: number) {
     setQtyStr(String(Math.max(1, Math.min(999, qty + delta))));
+  }
+
+  function changeCartQty(id: string, delta: number) {
+    // subtotal harus selalu = harga satuan × jumlah (divalidasi juga di server)
+    setCart((c) =>
+      c.map((i) => {
+        if (i.id !== id) return i;
+        const n = Math.max(1, Math.min(999, i.qty + delta));
+        return { ...i, qty: n, subtotal: i.unitPrice * n };
+      })
+    );
   }
 
   function toggleAddon(id: string) {
@@ -220,103 +240,92 @@ export default function KasirView() {
     setCustPhone("");
     setDpAmount("");
     setPayStatus("DP");
+    setTab("kasir");
     setPrintSale(sale); // langsung tampilkan nota untuk dicetak
     showToast(`Transaksi ${sale.id} (${sale.status}) tersimpan ke Panel Owner!`);
   }
 
+  const diagMax = 120;
+  const ratio = wCm > 0 && hCm > 0 ? wCm / hCm : 0.43;
+  const dW = ratio >= 1 ? diagMax : Math.max(28, Math.round(diagMax * ratio));
+  const dH = ratio >= 1 ? Math.max(28, Math.round(diagMax / ratio)) : diagMax;
+  const dpNum = Math.max(0, parseFloat(dpAmount) || 0);
+  const dpRemain = Math.max(0, cartTotal - dpNum);
+
   return (
-    <div className="flex-1 bg-slate-50 py-4 sm:py-6 px-3 sm:px-6">
-      <div className="max-w-6xl mx-auto space-y-4">
-        {/* Judul halaman */}
-        <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+    <div className="flex-1 u-page py-4 sm:py-6 px-3 sm:px-6 pb-44 lg:pb-8">
+      <div className="max-w-[1480px] mx-auto space-y-4">
+        <div className={`flex flex-wrap items-end justify-between gap-3 pt-1 ${tab === "keranjang" ? "hidden lg:flex" : ""}`}>
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight" style={{ color: "var(--text)" }}>
               Kalkulator Harga Custom
             </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
+            <p className="text-sm u-muted mt-0.5">
               Masukkan ukuran dalam cm, harga terhitung otomatis dan siap dicetak.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1.5 rounded-full">
-            Luas minimum {minArea.toFixed(2)} m² / set
-          </span>
+          <span className="u-pill pri nodot">Luas minimum {minArea.toFixed(2)} m² / set</span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* KIRI */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Step 1 */}
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3.5">
+          <div className={`lg:col-span-7 xl:col-span-8 space-y-4 ${tab === "keranjang" ? "hidden lg:block lg:space-y-4" : ""}`}>
+            {/* 1 Produk */}
+            <section className="u-card p-4 sm:p-5 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2.5"><span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>Pilih Paket Set Produk uPVC</h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Paket set sudah termasuk daun, kusen uPVC, serta engsel &amp; kunci standar.
-                  </p>
+                  <h2 className="u-h2 flex items-center gap-2.5"><span className="u-step">1</span>Pilih paket produk</h2>
+                  <p className="text-[11.5px] u-muted mt-1">Paket set sudah termasuk daun, kusen uPVC, serta engsel &amp; kunci standar.</p>
                 </div>
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl">
-                  {(["Semua", "Pintu", "Jendela"] as Filter[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setFilter(c)}
-                      className={`px-3 py-1 rounded-lg text-xs transition ${
-                        filter === c
-                          ? "font-bold bg-white text-indigo-700 shadow-sm"
-                          : "font-semibold text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
+                <div className="u-field sm w-full sm:w-56">
+                  <Icon name="search" size={15} />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari produk…"
+                    aria-label="Cari produk"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {visibleProducts.length === 0 && (
-                  <div className="col-span-full text-xs text-slate-400 text-center py-4">
-                    Tidak ada produk pada kategori ini.
-                  </div>
-                )}
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter produk">
+                {FILTERS.map((f) => {
+                  const n = db.products.filter((p) => matchFilter(p, f)).length;
+                  if (f !== "Semua" && n === 0) return null;
+                  return (
+                    <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`u-chip ${filter === f ? "on" : ""}`}>
+                      {f} <span style={{ opacity: 0.7 }}>{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {visibleProducts.length === 0 && (
+                <div className="text-xs u-muted text-center py-4">Tidak ada produk yang cocok.</div>
+              )}
+              <div className="flex gap-2.5 overflow-x-auto sm:overflow-visible sm:grid sm:grid-cols-3 xl:grid-cols-4 pb-1">
                 {visibleProducts.map((p) => {
                   const active = p.id === product?.id;
-                  const badge =
-                    p.type === "Sliding"
-                      ? "bg-amber-100 text-amber-800"
-                      : p.type === "Fixed"
-                      ? "bg-purple-100 text-purple-800"
-                      : "bg-indigo-100 text-indigo-800";
                   return (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => setProductId(p.id)}
                       aria-pressed={active}
-                      className={`text-left p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
-                        active
-                          ? "border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-600/20"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
-                      }`}
+                      className={`u-prod shrink-0 w-[160px] sm:w-auto ${active ? "on" : ""}`}
                     >
+                      {active && (
+                        <span className="u-check"><Icon name="check" size={12} /></span>
+                      )}
+                      <div className="art"><ProductArt product={p} /></div>
                       <div>
-                        <div className="flex items-center justify-between gap-1.5 mb-1">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${badge}`}>
-                            {p.category} • {p.type}
-                          </span>
-                          <span className="text-[10px] font-semibold text-slate-500">
-                            {p.leaves > 0 ? `${p.leaves} Daun` : "Kusen Mati"}
-                          </span>
-                        </div>
-                        <div className="font-bold text-xs text-slate-900 leading-snug">{p.name}</div>
-                        <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">
-                          {p.desc || "Set lengkap daun + kusen"}
-                        </p>
+                        <div className="u-tag">{p.category} • {p.type} • {p.leaves > 0 ? `${p.leaves} daun` : "kusen mati"}</div>
+                        <div className="font-extrabold text-[13px] leading-snug mt-0.5">{p.name}</div>
                       </div>
-                      <div className="pt-1.5 border-t border-slate-200/70 flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-slate-400">Tarif Set:</span>
-                        <span className={`text-xs font-extrabold ${active ? "text-indigo-700" : "text-slate-800"}`}>
-                          {formatRp(p.pricePerSqm)}/m²
-                        </span>
+                      <div className="mt-auto">
+                        <span className="font-extrabold text-[13px]" style={{ color: "var(--pri-text)" }}>{formatRp(p.pricePerSqm)}</span>
+                        <span className="text-[11px] u-muted">/m²</span>
                       </div>
                     </button>
                   );
@@ -324,194 +333,150 @@ export default function KasirView() {
               </div>
             </section>
 
-            {/* Step 2 */}
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2.5"><span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">2</span>Ukuran Custom (cm) &amp; Jumlah Unit</h2>
-                <span className="text-[11px] font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-md">
-                  Input dalam Sentimeter
-                </span>
+            {/* 2 Ukuran */}
+            <section className="u-card p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="u-h2 flex items-center gap-2.5"><span className="u-step">2</span>Ukuran &amp; jumlah</h2>
+                <span className="u-pill pri nodot">Input dalam cm</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <DimInput id="k-width" label="Lebar (cm)" value={width} onChange={setWidth} />
-                <DimInput id="k-height" label="Tinggi (cm)" value={height} onChange={setHeight} />
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <DimInput id="k-width" label="Lebar" value={width} onChange={setWidth} invalid={wCm <= 0 || wCm > MAX_DIM_CM} />
+                <DimInput id="k-height" label="Tinggi" value={height} onChange={setHeight} invalid={hCm <= 0 || hCm > MAX_DIM_CM} />
                 <div>
-                  <label htmlFor="k-qty" className="block text-xs font-bold text-slate-700 mb-1">
-                    Jumlah (Qty)
-                  </label>
-                  <div className="flex items-center h-[46px] bg-slate-50 border border-slate-300 rounded-xl overflow-hidden">
-                    <button type="button" onClick={() => adjustQty(-1)} className="w-9 h-full font-extrabold text-slate-600 hover:bg-slate-200 transition">
-                      −
-                    </button>
-                    <input
-                      id="k-qty"
-                      type="number"
-                      min={1}
-                      max={999}
-                      value={qtyStr}
-                      onChange={(e) => setQtyStr(e.target.value)}
-                      className="w-full text-center bg-transparent font-extrabold text-base text-slate-900 outline-none"
-                    />
-                    <button type="button" onClick={() => adjustQty(1)} className="w-9 h-full font-extrabold text-indigo-600 hover:bg-indigo-100 transition">
-                      +
-                    </button>
+                  <label htmlFor="k-qty" className="u-lbl">Jumlah</label>
+                  <div className="u-stepper lg w-full sm:w-auto">
+                    <button type="button" onClick={() => adjustQty(-1)} aria-label="Kurangi jumlah"><Icon name="minus" size={16} /></button>
+                    <input id="k-qty" type="number" min={1} max={999} value={qtyStr} onChange={(e) => setQtyStr(e.target.value)} />
+                    <button type="button" className="p" onClick={() => adjustQty(1)} aria-label="Tambah jumlah"><Icon name="plus" size={16} /></button>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200/80 flex items-center justify-between">
-                    <span className="text-slate-500 font-medium">Luas Aktual:</span>
-                    <span className="font-mono font-bold text-slate-800 text-sm">{calc.actualArea.toFixed(2)} m²</span>
-                  </div>
-                  <div className="bg-indigo-50/80 p-2.5 rounded-lg border border-indigo-200 flex items-center justify-between">
-                    <span className="text-indigo-800 font-semibold">Luas Ditagih:</span>
-                    <span className="font-mono font-extrabold text-indigo-700 text-sm">{calc.billedArea.toFixed(2)} m²</span>
-                  </div>
-                </div>
-
-                {sizeInvalid && (
-                  <div role="alert" className="bg-rose-50 border border-rose-300 text-rose-800 rounded-lg px-3 py-2 text-xs font-semibold">
-                    Lebar dan tinggi harus lebih dari 0 dan maksimal {MAX_DIM_CM} cm.
-                  </div>
-                )}
-
-                {calc.isMinApplied && (
-                  <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-3 py-2 flex items-center gap-2 text-xs font-semibold">
-                    <svg className="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <span>
-                      Luas aktual ({calc.actualArea.toFixed(2)} m²) di bawah batas minimum toko. Otomatis dihitung {minArea.toFixed(2)} m².
-                    </span>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* Step 3 */}
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2.5"><span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">3</span>Warna Profil uPVC</h2>
-                <span className="text-[11px] text-slate-400 font-medium">Tambahan tarif / m²</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {db.colors.map((c) => {
-                  const active = c.id === color?.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setColorId(c.id)}
-                      aria-pressed={active}
-                      className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
-                        active
-                          ? "border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-600/20"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="w-5 h-5 rounded-full shrink-0 border border-slate-300 shadow-sm" style={{ backgroundColor: c.hex }} />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 truncate">{c.name}</div>
-                        <div className={`text-[10px] font-semibold ${active ? "text-indigo-700" : "text-slate-500"}`}>
-                          {c.extraPerSqm === 0 ? "+Rp 0/m²" : `+${formatRp(c.extraPerSqm)}/m²`}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Step 4 */}
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2.5"><span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">4</span>Variasi Kaca</h2>
-                <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-md">
-                  Dikalikan <span>{calc.billedArea.toFixed(2)}</span> m²
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {db.glass.map((g) => {
-                  const active = g.id === glass?.id;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setGlassId(g.id)}
-                      aria-pressed={active}
-                      className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
-                        active
-                          ? "border-emerald-600 bg-emerald-50/70 text-slate-900"
-                          : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${active ? "border-emerald-600" : "border-slate-300"}`}>
-                          {active && <span className="w-2 h-2 rounded-full bg-emerald-600" />}
-                        </span>
-                        <span className="text-xs font-semibold truncate">{g.name}</span>
-                      </div>
-                      <span className={`text-[11px] font-bold shrink-0 ${active ? "text-emerald-700" : "text-slate-500"}`}>
-                        +{formatRp(g.pricePerSqm)}/m²
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Step 5 */}
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2.5"><span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">5</span>Aksesoris &amp; Jasa Tambahan</h2>
-                <span className="text-[11px] text-slate-400 font-medium">Dihitung per unit/set</span>
-              </div>
-              <div className="space-y-2">
-                {db.addons.length === 0 && (
-                  <p className="text-xs text-slate-400">Tidak ada aksesoris tambahan.</p>
-                )}
-                {db.addons.map((a) => {
-                  const q = addonQtys[a.id] || 0;
-                  const checked = q > 0;
-                  return (
-                    <div
-                      key={a.id}
-                      className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ${
-                        checked ? "border-indigo-600 bg-indigo-50/60" : "border-slate-200 bg-white"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={checked}
-                        onClick={() => toggleAddon(a.id)}
-                        className="cursor-pointer flex items-center gap-2.5 min-w-0 flex-1 text-left"
-                      >
-                        <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-300 bg-white"}`}>
-                          {checked && (
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-800 truncate">{a.name}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {formatRp(a.price)} / {a.unit}
-                          </div>
-                        </div>
+              <div>
+                <span className="u-lbl">Ukuran umum</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESETS.map(([w, h]) => {
+                    const on = wCm === w && hCm === h;
+                    return (
+                      <button key={`${w}x${h}`} type="button" className={`u-chip ${on ? "on" : ""}`} onClick={() => { setWidth(String(w)); setHeight(String(h)); }}>
+                        {w}×{h}
                       </button>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onClick={() => changeAddonQty(a.id, -1)} className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
-                          −
-                        </button>
-                        <span className="w-6 text-center text-xs font-extrabold text-slate-900">{q}</span>
-                        <button type="button" onClick={() => changeAddonQty(a.id, 1)} className="w-7 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
-                          +
-                        </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="u-note info justify-between">
+                      <span>Luas aktual</span>
+                      <b className="u-mono" style={{ color: "var(--text)" }}>{calc.actualArea.toFixed(2)} m²</b>
+                    </div>
+                    <div className="u-note ok justify-between">
+                      <span>Luas ditagih</span>
+                      <b className="u-mono">{calc.billedArea.toFixed(2)} m²</b>
+                    </div>
+                  </div>
+                  {sizeInvalid && (
+                    <div role="alert" className="u-note bad">
+                      <Icon name="alert" size={16} />
+                      Lebar dan tinggi harus lebih dari 0 dan maksimal {MAX_DIM_CM} cm.
+                    </div>
+                  )}
+                  {calc.isMinApplied && (
+                    <div className="u-note warn">
+                      <Icon name="alert" size={16} />
+                      <span>Luas aktual ({calc.actualArea.toFixed(2)} m²) di bawah batas minimum toko. Otomatis dihitung {minArea.toFixed(2)} m².</span>
+                    </div>
+                  )}
+                </div>
+                <div className="hidden sm:flex flex-col items-center gap-1.5 px-4" aria-hidden="true">
+                  <div style={{ width: dW, height: dH, border: "2.5px solid var(--pri)", borderRadius: 4, background: "var(--pri-soft)", position: "relative" }}>
+                    <span style={{ position: "absolute", left: "50%", bottom: "100%", transform: "translateX(-50%)", fontSize: 10.5, fontWeight: 700, color: "var(--muted)", whiteSpace: "nowrap", marginBottom: 3 }}>{wCm || 0} cm</span>
+                  </div>
+                  <span className="text-[10.5px] font-bold u-muted">tinggi {hCm || 0} cm</span>
+                </div>
+              </div>
+            </section>
+
+            {/* 3 + 4 Warna & kaca */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <section className="u-card p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="u-h2 flex items-center gap-2.5"><span className="u-step">3</span>Warna profil</h2>
+                  <span className="text-[11px] u-muted font-medium">Tambahan / m²</span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {db.colors.map((c) => {
+                    const active = c.id === color?.id;
+                    return (
+                      <button key={c.id} type="button" onClick={() => setColorId(c.id)} aria-pressed={active} className={`u-swbtn ${active ? "on" : ""}`} style={{ flex: "0 0 auto", minWidth: 74 }}>
+                        <span className="u-sw" style={{ background: c.hex }} />
+                        <span className="text-[11.5px] font-bold text-center leading-tight">{c.name}</span>
+                        <span className="text-[10.5px] u-muted font-semibold">{c.extraPerSqm === 0 ? "+Rp 0" : `+${formatRp(c.extraPerSqm)}`}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {color && (
+                  <div className="u-note info">
+                    <span className="u-sw" style={{ background: color.hex, width: 18, height: 18 }} />
+                    Terpilih: <b style={{ color: "var(--text)" }}>{color.name}</b>
+                    <span className="ml-auto u-mono">{color.extraPerSqm === 0 ? "+Rp 0/m²" : `+${formatRp(color.extraPerSqm)}/m²`}</span>
+                  </div>
+                )}
+              </section>
+
+              <section className="u-card p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="u-h2 flex items-center gap-2.5"><span className="u-step">4</span>Variasi kaca</h2>
+                  <span className="u-pill ok nodot">× {calc.billedArea.toFixed(2)} m²</span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {db.glass.map((g) => {
+                    const active = g.id === glass?.id;
+                    return (
+                      <button key={g.id} type="button" onClick={() => setGlassId(g.id)} aria-pressed={active} className={`u-chip ${active ? "on" : ""} justify-between`} style={{ borderRadius: 12, padding: "10px 12px" }}>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="u-radio">{active && <i />}</span>
+                          <span className="truncate">{g.name}</span>
+                        </span>
+                        <span className="u-mono font-bold">+{formatRp(g.pricePerSqm)}/m²</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
+
+            {/* 5 Aksesoris */}
+            <section className="u-card p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="u-h2 flex items-center gap-2.5"><span className="u-step">5</span>Aksesoris &amp; jasa tambahan</h2>
+                <span className="text-[11px] u-muted font-medium">Per unit/set</span>
+              </div>
+              {db.addons.length === 0 && <p className="text-xs u-muted">Tidak ada aksesoris tambahan.</p>}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {db.addons.map((a) => {
+                  const n = addonQtys[a.id] || 0;
+                  const checked = n > 0;
+                  return (
+                    <div key={a.id} className={`u-addon ${checked ? "on" : ""}`}>
+                      <button type="button" role="checkbox" aria-checked={checked} onClick={() => toggleAddon(a.id)} className="flex items-center gap-2.5 min-w-0 flex-1 text-left" style={{ background: "transparent", border: 0, cursor: "pointer", color: "inherit" }}>
+                        <span className="u-radio" style={{ borderRadius: 5, background: checked ? "var(--pri)" : "transparent", borderColor: checked ? "var(--pri)" : "var(--line)", color: "#fff", width: 18, height: 18 }}>
+                          {checked && <Icon name="check" size={12} />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-bold truncate">{a.name}</span>
+                          <span className="block text-[11.5px] u-muted">{formatRp(a.price)} / {a.unit}</span>
+                        </span>
+                      </button>
+                      <div className="u-stepper sm">
+                        <button type="button" onClick={() => changeAddonQty(a.id, -1)} aria-label={`Kurangi ${a.name}`}><Icon name="minus" size={13} /></button>
+                        <span className="n">{n}</span>
+                        <button type="button" className="p" onClick={() => changeAddonQty(a.id, 1)} aria-label={`Tambah ${a.name}`}><Icon name="plus" size={13} /></button>
                       </div>
                     </div>
                   );
@@ -521,95 +486,77 @@ export default function KasirView() {
           </div>
 
           {/* KANAN */}
-          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-16">
-            <section className="bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg space-y-3.5">
-              <div className="flex items-start justify-between gap-2 border-b border-white/15 pb-3">
+          <div className={`lg:col-span-5 xl:col-span-4 space-y-4 lg:sticky lg:top-20 ${tab === "kasir" ? "hidden lg:block" : ""}`}>
+            <section className="u-hero hidden lg:block space-y-3.5" aria-label="Estimasi item saat ini">
+              <div className="flex items-start justify-between gap-2" style={{ borderBottom: "1px solid rgba(255,255,255,.18)", paddingBottom: 12 }}>
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                    Estimasi Item Saat Ini
-                  </span>
-                  <h3 className="font-bold text-sm text-white mt-0.5">
-                    {product?.name || "-"} ({wCm}×{hCm} cm)
-                  </h3>
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: "#a7f3d0" }}>Estimasi item saat ini</span>
+                  <h3 className="font-bold text-sm mt-0.5">{product?.name || "-"} ({wCm}×{hCm} cm)</h3>
                 </div>
-                <span className="text-xs font-extrabold bg-white/15 px-2.5 py-1 rounded-full shrink-0">{qty} Unit</span>
+                <span className="text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0" style={{ background: "rgba(255,255,255,.16)" }}>{qty} Unit</span>
               </div>
-
-              <div className="space-y-1.5 text-xs text-indigo-100">
-                <Line label={`Profil Set (${calc.billedArea.toFixed(2)} m² × ${formatRp(product?.pricePerSqm || 0)})`} value={calc.baseCost} />
+              <div className="space-y-1.5 text-xs" style={{ color: "rgba(255,255,255,.78)" }}>
+                <Line label={`Profil set (${calc.billedArea.toFixed(2)} m² × ${formatRp(product?.pricePerSqm || 0)})`} value={calc.baseCost} />
                 <Line label={`Warna (${color?.name || "-"})`} value={calc.colorCost} />
                 <Line label={`Kaca (${glass?.name || "-"})`} value={calc.glassCost} />
-                <Line label={`Aksesoris & Jasa (${calc.chosenAddons.length} jenis)`} value={calc.addonCost} />
+                <Line label={`Aksesoris & jasa (${calc.chosenAddons.length} jenis)`} value={calc.addonCost} />
               </div>
-
-              <div className="pt-3 border-t border-white/15 space-y-1">
-                <div className="flex justify-between text-xs text-indigo-200">
-                  <span>Harga Satuan (1 Set):</span>
+              <div className="pt-3 space-y-1" style={{ borderTop: "1px solid rgba(255,255,255,.18)" }}>
+                <div className="flex justify-between text-xs" style={{ color: "rgba(255,255,255,.78)" }}>
+                  <span>Harga satuan (1 set):</span>
                   <span className="font-bold text-white">{formatRp(calc.unitPrice)}</span>
                 </div>
-                <div className="flex justify-between items-end">
-                  <span className="text-xs font-semibold text-emerald-200">Subtotal Item ({qty} Unit):</span>
-                  <span className="text-2xl font-extrabold text-amber-300 tracking-tight">{formatRp(calc.subtotal)}</span>
+                <div className="flex justify-between items-end gap-2">
+                  <span className="text-xs font-semibold" style={{ color: "#a7f3d0" }}>Subtotal item ({qty} Unit):</span>
+                  <span className="price" style={{ fontSize: 28 }}>{formatRp(calc.subtotal)}</span>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={addToCart}
-                className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
+              <button type="button" onClick={addToCart} className="u-btn light w-full" style={{ height: 46 }}>
+                <Icon name="plus" size={17} />
                 <span>Tambah ke Keranjang Pesanan</span>
               </button>
             </section>
 
-            <section className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/90 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <h2 className="text-sm font-bold text-slate-900">Keranjang Pesanan Pelanggan</h2>
-                </div>
-                <span className="text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">{cart.length} Item</span>
+            <section className="u-card p-4 sm:p-5 space-y-4" aria-label="Keranjang pesanan">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="u-h2 flex items-center gap-2"><Icon name="cart" size={17} />Keranjang pesanan</h2>
+                <span className="u-pill pri nodot">{cart.length} Item</span>
               </div>
 
-              <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-0.5">
+              <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
                 {cart.length === 0 ? (
-                  <div className="text-center py-6 px-3 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                    <p className="text-xs font-bold text-slate-500">Keranjang pesanan masih kosong</p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Pilih ukuran custom di sebelah kiri lalu klik <strong>&quot;Tambah ke Keranjang Pesanan&quot;</strong>.
+                  <div className="text-center py-6 px-3 rounded-xl" style={{ background: "var(--card2)", border: "1px dashed var(--line)" }}>
+                    <p className="text-xs font-bold u-muted">Keranjang pesanan masih kosong</p>
+                    <p className="text-[11px] u-muted mt-1">
+                      Pilih ukuran custom lalu klik <strong>&quot;Tambah ke Keranjang Pesanan&quot;</strong>.
                     </p>
                   </div>
                 ) : (
                   cart.map((item, idx) => (
-                    <div key={item.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <div key={item.id} className="p-3 rounded-xl space-y-1.5" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="text-[10px] font-extrabold text-indigo-600 uppercase">
-                            #{idx + 1} • {item.qty} Unit
-                          </span>
-                          <h4 className="font-bold text-xs text-slate-900 leading-snug">{item.productName}</h4>
+                          <span className="text-[10.5px] font-extrabold uppercase" style={{ color: "var(--pri-text)" }}>#{idx + 1}</span>
+                          <h4 className="font-bold text-[13px] leading-snug">{item.productName}</h4>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setCart((c) => c.filter((i) => i.id !== item.id))}
-                          className="text-slate-400 hover:text-rose-600 p-1"
-                          aria-label="Hapus item"
-                        >
-                          ✕
+                        <button type="button" onClick={() => setCart((c) => c.filter((i) => i.id !== item.id))} className="u-iconbtn" style={{ width: 30, height: 30, border: 0, background: "transparent" }} aria-label="Hapus item">
+                          <Icon name="x" size={15} />
                         </button>
                       </div>
-                      <p className="text-[11px] text-slate-600">
-                        Ukuran: <strong>{item.widthCm}×{item.heightCm} cm</strong> ({item.billedArea.toFixed(2)} m²) • {item.colorName} • {item.glassName}
+                      <p className="text-[11.5px] u-muted">
+                        <strong style={{ color: "var(--text)" }}>{item.widthCm}×{item.heightCm} cm</strong> ({item.billedArea.toFixed(2)} m²) • {item.colorName} • {item.glassName}
                       </p>
-                      {item.addonsSummary !== "-" && (
-                        <p className="text-[10px] text-slate-500">Tambahan: {item.addonsSummary}</p>
-                      )}
-                      <div className="pt-1 border-t border-slate-200 flex justify-between text-xs">
-                        <span className="text-slate-500">{item.qty} × {formatRp(item.unitPrice)}</span>
-                        <span className="font-extrabold text-slate-900">{formatRp(item.subtotal)}</span>
+                      {item.addonsSummary !== "-" && <p className="text-[11px] u-muted">Tambahan: {item.addonsSummary}</p>}
+                      <div className="pt-1.5 flex items-center justify-between gap-2" style={{ borderTop: "1px dashed var(--line)" }}>
+                        <div className="u-stepper sm">
+                          <button type="button" onClick={() => changeCartQty(item.id, -1)} aria-label="Kurangi jumlah item"><Icon name="minus" size={13} /></button>
+                          <span className="n" aria-label={`Jumlah ${item.qty}`}>{item.qty}</span>
+                          <button type="button" className="p" onClick={() => changeCartQty(item.id, 1)} aria-label="Tambah jumlah item"><Icon name="plus" size={13} /></button>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[11px] u-muted">{item.qty} × {formatRp(item.unitPrice)}</div>
+                          <div className="font-extrabold text-[14px] u-mono">{formatRp(item.subtotal)}</div>
+                        </div>
                       </div>
                     </div>
                   ))
@@ -617,124 +564,119 @@ export default function KasirView() {
               </div>
 
               {cart.length > 0 && (
-                <div className="pt-3 border-t border-slate-200 space-y-3">
-                  <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+                <div className="pt-3 space-y-3.5" style={{ borderTop: "1px solid var(--line)" }}>
+                  <div className="rounded-xl p-3 flex items-center justify-between" style={{ background: "var(--pri-soft)" }}>
                     <div>
-                      <span className="block text-[10px] font-bold uppercase text-indigo-700">Grand Total Pesanan</span>
-                      <span className="text-[11px] text-slate-600">Total {cartUnits} Unit ({cart.length} varian)</span>
+                      <span className="block text-[10.5px] font-bold uppercase" style={{ color: "var(--pri-text)" }}>Grand total pesanan</span>
+                      <span className="text-[11.5px] u-muted">Total {cartUnits} Unit ({cart.length} varian)</span>
                     </div>
-                    <span className="text-xl font-extrabold text-indigo-700">{formatRp(cartTotal)}</span>
+                    <span className="text-xl font-extrabold u-mono" style={{ color: "var(--pri-text)" }}>{formatRp(cartTotal)}</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Pelanggan *</label>
-                      <input
-                        type="text"
-                        value={custName}
-                        onChange={(e) => setCustName(e.target.value)}
-                        placeholder="Bpk. Ahmad / Proyek A"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600"
-                      />
+                      <label htmlFor="k-name" className="u-lbl">Nama pelanggan *</label>
+                      <div className="u-field sm"><input id="k-name" type="text" value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Bpk. Ahmad / Proyek A" /></div>
                     </div>
                     <div>
-                      <label htmlFor="k-phone" className="block text-[11px] font-bold text-slate-700 mb-1">
-                        No. WhatsApp {phoneRequired ? "*" : "(opsional)"}
-                      </label>
-                      <input
-                        id="k-phone"
-                        type="tel"
-                        value={custPhone}
-                        onChange={(e) => setCustPhone(e.target.value)}
-                        placeholder="0812-xxxx-xxxx"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600"
-                      />
+                      <label htmlFor="k-phone" className="u-lbl">No. WhatsApp {phoneRequired ? "*" : "(opsional)"}</label>
+                      <div className="u-field sm"><input id="k-phone" type="tel" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="0812-xxxx-xxxx" /></div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status Transaksi / Pembayaran</label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <span className="u-lbl">Status transaksi / pembayaran</span>
+                    <div className="u-seg full">
                       {(
                         [
-                          ["Penawaran", "Penawaran", "peer-checked:border-slate-800 peer-checked:bg-slate-800 peer-checked:text-white"],
-                          ["DP", "DP (Uang Muka)", "peer-checked:border-amber-600 peer-checked:bg-amber-50 peer-checked:text-amber-900"],
-                          ["Lunas", "Lunas 100%", "peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-900"],
-                        ] as [SaleStatus, string, string][]
-                      ).map(([val, label, cls]) => (
-                        <label key={val} className="cursor-pointer">
-                          <input
-                            type="radio"
-                            name="k-pay-status"
-                            value={val}
-                            checked={payStatus === val}
-                            onChange={() => setPayStatus(val)}
-                            className="peer sr-only"
-                          />
-                          <div className={`py-2 px-2 rounded-xl border border-slate-300 text-center text-[11px] font-bold transition ${cls}`}>
-                            {label}
-                          </div>
+                          ["Penawaran", "Penawaran"],
+                          ["DP", "DP"],
+                          ["Lunas", "Lunas 100%"],
+                        ] as [SaleStatus, string][]
+                      ).map(([val, label]) => (
+                        <label key={val}>
+                          <input type="radio" name="k-pay-status" value={val} checked={payStatus === val} onChange={() => setPayStatus(val)} className="sr-only" />
+                          <span>{label}</span>
                         </label>
                       ))}
                     </div>
                   </div>
 
                   {payStatus === "DP" && (
-                    <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-2.5">
-                      <label htmlFor="k-dp-amount" className="block text-[11px] font-bold text-amber-900 mb-1">
-                        Nominal DP Dibayar (Rp)
-                      </label>
-                      <input
-                        id="k-dp-amount"
-                        type="number"
-                        min={1}
-                        value={dpAmount}
-                        onChange={(e) => setDpAmount(e.target.value)}
-                        placeholder="Contoh: 1000000"
-                        className="w-full bg-white border border-amber-300 rounded-lg px-3 py-1.5 text-xs font-extrabold text-slate-900 outline-none focus:border-amber-600"
-                      />
+                    <div className="space-y-2">
+                      <div>
+                        <label htmlFor="k-dp-amount" className="u-lbl">Nominal DP dibayar (Rp)</label>
+                        <div className="u-field big">
+                          <span className="u-unit" style={{ marginLeft: 0 }}>Rp</span>
+                          <input id="k-dp-amount" type="number" min={1} value={dpAmount} onChange={(e) => setDpAmount(e.target.value)} placeholder="Contoh: 1000000" />
+                        </div>
+                      </div>
+                      {dpNum > 0 && (
+                        <div className="u-note warn justify-between">
+                          <span>Sisa tagihan</span>
+                          <b className="u-mono">{formatRp(dpRemain)}</b>
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={copyWaQuotation}
-                      className="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
-                    >
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                      <span>Salin Penawaran WA</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={saveTransaction}
-                      disabled={saving}
-                      className="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition disabled:opacity-60 disabled:cursor-wait"
-                    >
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span>{saving ? "Menyimpan…" : "Simpan Transaksi"}</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={previewNota}
-                    className="w-full py-2.5 px-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
-                  >
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                    </svg>
-                    <span>Cetak Penawaran / Nota (tanpa simpan)</span>
+                  <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn pri w-full hidden lg:inline-flex" style={{ height: 48, fontSize: 15 }}>
+                    <Icon name="check" size={18} />
+                    <span>{saving ? "Menyimpan…" : "Simpan Transaksi"}</span>
                   </button>
+                  <div className="grid grid-cols-2 gap-2.5 hidden lg:grid">
+                    <button type="button" onClick={copyWaQuotation} className="u-btn wa sm"><Icon name="chat" size={15} /><span>Salin Penawaran WA</span></button>
+                    <button type="button" onClick={previewNota} className="u-btn sm"><Icon name="print" size={15} /><span>Cetak (tanpa simpan)</span></button>
+                  </div>
                 </div>
               )}
             </section>
           </div>
         </div>
       </div>
+
+      {/* Bilah bawah (HP/tablet) */}
+      <div className="u-bar lg:hidden" style={{ bottom: "calc(58px + env(safe-area-inset-bottom))" }}>
+        {tab === "kasir" ? (
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] u-muted truncate">{product?.name || "-"} • {wCm}×{hCm} • {qty} Unit</div>
+              <div className="text-lg font-extrabold u-mono" style={{ color: "var(--pri-text)" }}>{formatRp(calc.subtotal)}</div>
+            </div>
+            <button type="button" onClick={addToCart} className="u-btn pri" style={{ height: 46 }}>
+              <Icon name="plus" size={17} /> Tambah
+            </button>
+          </div>
+        ) : cart.length === 0 ? (
+          <button type="button" onClick={() => setTab("kasir")} className="u-btn pri w-full" style={{ height: 46 }}>
+            <Icon name="back" size={16} /> Pilih produk dulu
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={copyWaQuotation} className="u-iconbtn" style={{ width: 46, height: 46, color: "#16a34a" }} aria-label="Salin penawaran WA"><Icon name="chat" size={19} /></button>
+            <button type="button" onClick={previewNota} className="u-iconbtn" style={{ width: 46, height: 46 }} aria-label="Cetak tanpa simpan"><Icon name="print" size={19} /></button>
+            <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn pri flex-1" style={{ height: 46 }}>
+              <Icon name="check" size={17} />
+              <span>{saving ? "Menyimpan…" : "Simpan"}</span>
+              <span className="u-mono" style={{ opacity: 0.9 }}>{formatRp(cartTotal)}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <nav className="u-nav lg:hidden" aria-label="Navigasi kasir">
+        <button type="button" className={tab === "kasir" ? "on" : ""} onClick={() => setTab("kasir")} aria-current={tab === "kasir" ? "page" : undefined}>
+          <span className="pillbg"><Icon name="grid" size={20} /></span>Kasir
+        </button>
+        <button type="button" className={tab === "keranjang" ? "on" : ""} onClick={() => setTab("keranjang")} aria-current={tab === "keranjang" ? "page" : undefined}>
+          <span className="pillbg"><Icon name="cart" size={20} /></span>Keranjang
+          {cart.length > 0 && <span className="u-badge">{cart.length}</span>}
+        </button>
+        <button type="button" onClick={() => requestSwitchMode("owner")}>
+          <span className="pillbg"><Icon name="user" size={20} /></span>Owner
+        </button>
+      </nav>
+
       {printSale && <NotaModal sale={printSale} onClose={() => setPrintSale(null)} />}
     </div>
   );
@@ -745,28 +687,20 @@ function DimInput({
   label,
   value,
   onChange,
+  invalid,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  invalid?: boolean;
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-bold text-slate-700 mb-1">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          type="number"
-          min={1}
-          max={3000}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 rounded-xl px-3 py-2.5 text-base sm:text-lg font-extrabold text-slate-900 outline-none"
-        />
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">cm</span>
+      <label htmlFor={id} className="u-lbl">{label}</label>
+      <div className={`u-field big ${invalid ? "invalid" : ""}`}>
+        <input id={id} type="number" min={1} max={3000} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid || undefined} />
+        <span className="u-unit">cm</span>
       </div>
     </div>
   );

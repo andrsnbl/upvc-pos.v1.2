@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./dark.css";
+import "./ui.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import PwaRegister from "@/components/PwaRegister";
 

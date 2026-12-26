@@ -1,84 +1,75 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import InstallButton from "./InstallButton";
+import Icon from "./Icon";
+
+function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+  return online;
+}
 
 export default function AppHeader() {
-  const { db, mode, ownerAuthed, requestSwitchMode, logoutOwner } = useStore();
+  const { db, mode, ownerAuthed, isRemote, requestSwitchMode, logoutOwner } = useStore();
+  const online = useOnline();
+
+  const status = !online
+    ? { cls: "warn", text: "Offline", title: "Tidak ada koneksi internet" }
+    : isRemote
+      ? { cls: "ok", text: "Tersambung", title: "Data tersimpan di server (Supabase)" }
+      : { cls: "gray", text: "Mode lokal", title: "Data hanya tersimpan di browser ini" };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/70">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
-        {/* Brand */}
+    <header className="u-hdr">
+      <div className="max-w-[1480px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Logo logo={db.settings.logo} name={db.settings.storeName} className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
           <div className="min-w-0 leading-tight">
-            <div className="text-sm sm:text-[15px] font-bold text-slate-900 truncate max-w-[150px] sm:max-w-xs">
+            <div className="text-sm sm:text-[15px] font-extrabold truncate max-w-[150px] sm:max-w-xs" style={{ color: "var(--text)" }}>
               {db.settings.storeName}
             </div>
-            <div className="hidden sm:block text-[11px] text-slate-500">Kasir &amp; Admin uPVC</div>
+            <div className="hidden sm:block text-[11px] u-muted">Kasir &amp; Admin uPVC</div>
           </div>
         </div>
 
-        {/* Navigasi + akun */}
-        <div className="flex items-center gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <span className={`u-pill ${status.cls}`} title={status.title} role="status">
+            {status.text}
+          </span>
           <InstallButton />
           <ThemeToggle />
-          <nav className="flex items-center bg-slate-100 p-1 rounded-xl" aria-label="Pilih tampilan">
-            <button
-              type="button"
-              onClick={() => requestSwitchMode("kasir")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-                mode === "kasir"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                <rect x="4" y="2" width="16" height="20" rx="2" />
-                <line x1="8" y1="6" x2="16" y2="6" />
-                <line x1="8" y1="11" x2="10" y2="11" />
-                <line x1="14" y1="11" x2="16" y2="11" />
-                <line x1="8" y1="15" x2="10" y2="15" />
-                <line x1="14" y1="15" x2="16" y2="15" />
-              </svg>
-              Kasir
+          <nav
+            className={`u-seg ${mode === "kasir" ? "hidden sm:inline-flex" : ""}`}
+            aria-label="Pilih tampilan"
+          >
+            <button type="button" className={mode === "kasir" ? "on" : ""} onClick={() => requestSwitchMode("kasir")}>
+              <Icon name="cart" size={15} /> Kasir
             </button>
-            <button
-              type="button"
-              onClick={() => requestSwitchMode("owner")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-                mode === "owner"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              {ownerAuthed ? (
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z" />
-                </svg>
-              ) : (
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              )}
-              Owner
+            <button type="button" className={mode === "owner" ? "on" : ""} onClick={() => requestSwitchMode("owner")}>
+              <Icon name={ownerAuthed ? "grid" : "user"} size={15} /> Owner
             </button>
           </nav>
-
           {ownerAuthed && (
             <button
               type="button"
               onClick={logoutOwner}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition"
+              className="u-btn sm danger hidden sm:inline-flex"
               title="Keluar dari mode Owner"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-              Keluar
+              <Icon name="logout" size={15} /> Keluar
             </button>
           )}
         </div>

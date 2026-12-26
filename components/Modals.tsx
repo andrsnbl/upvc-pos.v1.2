@@ -17,7 +17,7 @@ export function Toast() {
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-medium max-w-[92%]"
+      className="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-medium max-w-[92%]"
     >
       <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
       <span>{toast}</span>

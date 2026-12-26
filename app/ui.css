@@ -1,0 +1,213 @@
+/* Sistem desain uPVC Master POS (kasir, header, panel owner).
+   Warna lewat variabel CSS: terang di :root, gelap saat <html class="dark">.
+   Komponen lama (modal, nota, tabel master) tetap memakai kelas Tailwind + app/dark.css. */
+
+:root {
+  --bg: #f3f4fa;
+  --card: #ffffff;
+  --card2: #f8f9fd;
+  --line: #e5e8f1;
+  --text: #0f172a;
+  --muted: #64748b;
+  --pri: #4f46e5;
+  --pri2: #7c3aed;
+  --pri-soft: #eef0ff;
+  --pri-text: #4338ca;
+  --ok: #059669;
+  --ok-soft: #e6f7f0;
+  --warn: #b45309;
+  --warn-soft: #fff3d6;
+  --bad: #dc2626;
+  --bad-soft: #feeceb;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+  --hero1: #4338ca;
+  --hero2: #6d28d9;
+}
+
+html.dark {
+  --bg: #0a0f1d;
+  --card: #121a2e;
+  --card2: #0e1526;
+  --line: #233050;
+  --text: #e8edf7;
+  --muted: #94a3b8;
+  --pri: #818cf8;
+  --pri2: #a78bfa;
+  --pri-soft: #1c2247;
+  --pri-text: #a5b4fc;
+  --ok: #34d399;
+  --ok-soft: #0f2e27;
+  --warn: #fbbf24;
+  --warn-soft: #33260c;
+  --bad: #f87171;
+  --bad-soft: #3a1517;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+  --hero1: #3730a3;
+  --hero2: #5b21b6;
+}
+
+.u-page { background: var(--bg); color: var(--text); }
+.u-muted { color: var(--muted); }
+.u-mono { font-variant-numeric: tabular-nums; }
+
+/* ---- Kartu & teks ---- */
+.u-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.u-h2 { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+.u-lbl { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; margin-bottom: 6px; }
+.u-step { width: 22px; height: 22px; border-radius: 7px; background: var(--pri-soft); color: var(--pri-text); display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+.u-hr { border: 0; border-top: 1px dashed var(--line); }
+
+/* ---- Tombol ---- */
+.u-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; height: 42px; border-radius: 12px; font-weight: 700; font-size: 13.5px; border: 1px solid var(--line); background: var(--card); color: var(--text); white-space: nowrap; cursor: pointer; transition: transform 0.08s, filter 0.15s, background 0.15s; }
+.u-btn:hover { filter: brightness(0.97); }
+.u-btn:active { transform: scale(0.98); }
+.u-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.u-btn.pri { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; border: 0; box-shadow: 0 8px 18px -8px rgba(79, 70, 229, 0.7); }
+.u-btn.ok { background: var(--ok); color: #fff; border: 0; }
+html.dark .u-btn.ok { color: #052e22; }
+.u-btn.wa { background: #16a34a; color: #fff; border: 0; }
+.u-btn.light { background: #fff; color: #3730a3; border: 0; }
+.u-btn.sm { height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
+.u-btn.danger { color: var(--bad); }
+.u-iconbtn { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line); display: inline-grid; place-items: center; color: var(--muted); background: var(--card); cursor: pointer; flex: none; }
+.u-iconbtn:hover { color: var(--text); }
+
+/* ---- Chip, pill, segmented ---- */
+.u-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 600; font-size: 12.5px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.u-chip:hover { color: var(--text); }
+.u-chip.on { background: var(--pri-soft); border-color: transparent; color: var(--pri-text); }
+.u-chip.static { cursor: default; }
+.u-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.u-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.u-pill.ok { background: var(--ok-soft); color: var(--ok); }
+.u-pill.warn { background: var(--warn-soft); color: var(--warn); }
+.u-pill.gray { background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
+.u-pill.pri { background: var(--pri-soft); color: var(--pri-text); }
+.u-pill.nodot::before { display: none; }
+.u-seg { display: inline-flex; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+.u-seg > button, .u-seg > label > span { padding: 7px 14px; border-radius: 9px; font-weight: 600; font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; cursor: pointer; border: 0; background: transparent; }
+.u-seg > button.on, .u-seg input:checked + span { background: var(--card); color: var(--pri-text); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+html.dark .u-seg > button.on, html.dark .u-seg input:checked + span { background: var(--pri-soft); box-shadow: none; }
+.u-seg.full { display: flex; }
+.u-seg.full > button, .u-seg.full > label { flex: 1; }
+.u-seg > label { display: flex; }
+.u-seg > label > span { flex: 1; }
+
+/* ---- Isian ---- */
+.u-field { height: 46px; border: 1px solid var(--line); background: var(--card2); border-radius: 12px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.u-field:focus-within { border-color: var(--pri); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pri) 16%, transparent); }
+.u-field input, .u-field select { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font: inherit; color: inherit; padding: 0; -moz-appearance: textfield; }
+.u-field input::placeholder { color: var(--muted); font-weight: 500; }
+.u-field input::-webkit-outer-spin-button, .u-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.u-field .u-unit { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 12.5px; flex: none; }
+.u-field.big input { font-size: 18px; font-weight: 800; }
+.u-field.sm { height: 38px; font-size: 13px; }
+.u-field.invalid { border-color: var(--bad); }
+
+/* ---- Stepper jumlah ---- */
+.u-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 11px; background: var(--card2); overflow: hidden; }
+.u-stepper > button { width: 34px; height: 34px; display: grid; place-items: center; font-weight: 700; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.u-stepper > button.p { color: var(--pri-text); }
+.u-stepper > button:hover { background: var(--pri-soft); }
+.u-stepper > input, .u-stepper > .n { width: 40px; text-align: center; font-weight: 700; color: var(--text); background: transparent; border: 0; outline: 0; font-size: inherit; -moz-appearance: textfield; }
+.u-stepper > input::-webkit-outer-spin-button, .u-stepper > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.u-stepper.lg > button { width: 42px; height: 46px; }
+.u-stepper.lg > input { height: 46px; font-size: 16px; font-weight: 800; flex: 1; }
+.u-stepper.sm > button { width: 28px; height: 28px; }
+.u-stepper.sm > .n { width: 30px; font-size: 13px; }
+
+/* ---- Kartu produk ---- */
+.u-prod { text-align: left; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); display: flex; flex-direction: column; gap: 8px; position: relative; cursor: pointer; color: var(--text); transition: border-color 0.15s, box-shadow 0.15s, transform 0.08s; }
+.u-prod:hover { border-color: color-mix(in srgb, var(--pri) 45%, var(--line)); }
+.u-prod:active { transform: scale(0.985); }
+.u-prod.on { border-color: var(--pri); background: var(--pri-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 18%, transparent); }
+.u-prod .art { height: 64px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--pri); }
+.u-prod.on .art { background: var(--card); }
+.u-tag { font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.u-check { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--pri); color: #fff; display: grid; place-items: center; }
+
+/* ---- Warna, kaca, aksesoris ---- */
+.u-sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--card); box-shadow: 0 0 0 1.5px var(--line); }
+.u-swbtn { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; min-width: 64px; padding: 8px 4px; border-radius: 12px; border: 0; background: transparent; cursor: pointer; color: var(--text); }
+.u-swbtn:hover { background: var(--card2); }
+.u-swbtn.on .u-sw { box-shadow: 0 0 0 2.5px var(--pri); }
+.u-radio { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; flex: none; }
+.u-radio i { width: 6px; height: 6px; border-radius: 50%; background: var(--pri); }
+.u-chip.on .u-radio { border-color: var(--pri); }
+.u-addon { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.u-addon.on { border-color: var(--pri); background: var(--pri-soft); }
+
+/* ---- Panel harga (hero) ---- */
+.u-hero { border-radius: 18px; background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; padding: 20px; box-shadow: 0 16px 30px -16px rgba(67, 56, 202, 0.7); }
+.u-hero .price { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: #fde68a; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+/* ---- Pesan ringkas ---- */
+.u-note { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600; }
+.u-note.ok { background: var(--ok-soft); color: var(--ok); }
+.u-note.warn { background: var(--warn-soft); color: var(--warn); }
+.u-note.bad { background: var(--bad-soft); color: var(--bad); }
+.u-note.info { background: var(--card2); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+
+/* ---- Header & navigasi ---- */
+.u-hdr { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.u-logo { border-radius: 11px; }
+.u-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; background: var(--card); border-top: 1px solid var(--line); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); }
+.u-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); background: transparent; border: 0; cursor: pointer; position: relative; padding: 2px 0; }
+.u-nav button .pillbg { padding: 5px 18px; border-radius: 12px; }
+.u-nav button.on { color: var(--pri-text); }
+.u-nav button.on .pillbg { background: var(--pri-soft); }
+.u-badge { position: absolute; top: -3px; left: calc(50% + 6px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; padding: 0 5px; }
+.u-bar { position: fixed; left: 0; right: 0; z-index: 44; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -10px 24px -14px rgba(15, 23, 42, 0.25); padding: 10px 14px; }
+.u-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* ---- Panel owner ---- */
+.u-side { background: var(--card); border-right: 1px solid var(--line); }
+.u-sidegroup { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); padding: 16px 12px 6px; }
+.u-sideitem { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px; font-weight: 600; font-size: 13.5px; color: var(--muted); background: transparent; border: 0; cursor: pointer; text-align: left; }
+.u-sideitem:hover { background: var(--card2); color: var(--text); }
+.u-sideitem.on { background: var(--pri-soft); color: var(--pri-text); }
+.u-count { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line); }
+.u-sideitem.on .u-count { background: transparent; border-color: transparent; }
+.u-kpi { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.u-kpi .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+.u-kpi .ico.ok { background: var(--ok-soft); color: var(--ok); }
+.u-kpi .ico.pri { background: var(--pri-soft); color: var(--pri-text); }
+.u-kpi .ico.warn { background: var(--warn-soft); color: var(--warn); }
+.u-bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; }
+.u-bar1 { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.u-bar1 > i { display: block; width: 100%; max-width: 22px; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--pri) 28%, transparent); min-height: 3px; }
+.u-bar1:hover > i { background: color-mix(in srgb, var(--pri) 60%, transparent); }
+.u-bar1.last > i { background: linear-gradient(180deg, var(--pri2), var(--pri)); }
+.u-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.u-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); padding: 9px 14px; background: var(--card2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-transform: uppercase; white-space: nowrap; }
+.u-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.u-table tr.row { cursor: pointer; }
+.u-table tr.row:hover td { background: var(--card2); }
+.u-table tr.sel td { background: var(--pri-soft); }
+.u-table .r { text-align: right; }
+
+.u-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); }
+.u-drawer { position: fixed; z-index: 61; background: var(--card); color: var(--text); display: flex; flex-direction: column; box-shadow: -18px 0 40px -20px rgba(15, 23, 42, 0.5); right: 0; top: 0; bottom: 0; width: min(420px, 100vw); border-left: 1px solid var(--line); }
+@media (max-width: 639px) {
+  .u-drawer { top: auto; left: 0; width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+.u-menu { position: fixed; z-index: 70; min-width: 190px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.45); padding: 6px; }
+.u-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text); background: transparent; border: 0; cursor: pointer; text-align: left; }
+.u-menu button:hover { background: var(--card2); }
+.u-menu button.danger { color: var(--bad); }
+.u-progress { height: 10px; border-radius: 6px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
+.u-progress > i { display: block; height: 100%; background: linear-gradient(90deg, var(--pri), var(--pri2)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .u-btn, .u-prod { transition: none; }
+}
+
+/* Utilitas Tailwind (hidden / breakpoint) harus menang atas display bawaan komponen di atas */
+.u-btn.hidden, .u-seg.hidden { display: none; }
+@media (min-width: 640px) {
+  .u-btn.sm\:inline-flex, .u-seg.sm\:inline-flex { display: inline-flex; }
+}
+@media (min-width: 1024px) {
+  .u-btn.lg\:inline-flex { display: inline-flex; }
+  .u-nav, .u-bar { display: none; }
+}
