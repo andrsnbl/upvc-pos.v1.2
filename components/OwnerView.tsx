@@ -38,7 +38,7 @@ const NAV: { group: string; items: { key: Tab; label: string; icon: IconName }[]
 const ALL_TABS = NAV.flatMap((g) => g.items);
 
 const BTN_EDIT =
-  "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-600 text-slate-700 hover:text-white text-xs font-semibold transition";
+  "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-500 text-slate-700 hover:text-white text-xs font-semibold transition";
 const BTN_DEL =
   "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold transition";
 
@@ -442,7 +442,7 @@ export default function OwnerView() {
                     <div className="text-[11px] text-slate-500">{p.desc || "-"}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${p.category === "Pintu" ? "bg-indigo-50 text-indigo-700" : "bg-teal-50 text-teal-700"}`}>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${p.category === "Pintu" ? "bg-sky-50 text-sky-700" : "bg-teal-50 text-teal-700"}`}>
                       {p.category}
                     </span>
                   </td>

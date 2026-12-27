@@ -28,7 +28,7 @@ function Inner() {
             <button
               type="button"
               onClick={reload}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+              className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold"
             >
               Coba lagi
             </button>

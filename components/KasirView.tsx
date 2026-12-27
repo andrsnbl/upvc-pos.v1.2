@@ -667,7 +667,7 @@ export default function KasirView() {
                     </div>
                   )}
 
-                  <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn pri w-full hidden lg:inline-flex" style={{ height: 48, fontSize: 15 }}>
+                  <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn ok w-full hidden lg:inline-flex" style={{ height: 48, fontSize: 15 }}>
                     <Icon name="check" size={18} />
                     <span>{saving ? "Menyimpan…" : "Simpan Transaksi"}</span>
                   </button>
@@ -702,7 +702,7 @@ export default function KasirView() {
           <div className="flex items-center gap-2">
             <button type="button" onClick={copyWaQuotation} className="u-iconbtn" style={{ width: 46, height: 46, color: "#16a34a" }} aria-label="Salin penawaran WA"><Icon name="chat" size={19} /></button>
             <button type="button" onClick={previewNota} className="u-iconbtn" style={{ width: 46, height: 46 }} aria-label="Cetak tanpa simpan"><Icon name="print" size={19} /></button>
-            <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn pri flex-1" style={{ height: 46 }}>
+            <button type="button" onClick={saveTransaction} disabled={saving} className="u-btn ok flex-1" style={{ height: 46 }}>
               <Icon name="check" size={17} />
               <span>{saving ? "Menyimpan…" : "Simpan"}</span>
               <span className="u-mono" style={{ opacity: 0.9 }}>{formatRp(cartTotal)}</span>

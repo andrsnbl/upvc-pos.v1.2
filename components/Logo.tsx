@@ -15,7 +15,7 @@ export default function Logo({ logo, name, className = "" }: { logo?: string; na
   return (
     <div
       aria-hidden="true"
-      className={`rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 ${className}`}
+      className={`rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 text-white flex items-center justify-center shadow-md shadow-sky-600/25 ${className}`}
     >
       <svg className="w-1/2 h-1/2" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
         <rect x="4" y="3" width="16" height="18" rx="2" />

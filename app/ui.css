@@ -3,38 +3,42 @@
    Komponen lama (modal, nota, tabel master) tetap memakai kelas Tailwind + app/dark.css. */
 
 :root {
-  --bg: #f3f4fa;
+  --bg: #f1f5f9;
   --card: #ffffff;
-  --card2: #f8f9fd;
-  --line: #e5e8f1;
-  --text: #0f172a;
+  --card2: #f8fafc;
+  --line: #e2e8f0;
+  --text: #334155;
   --muted: #64748b;
-  --pri: #4f46e5;
-  --pri2: #7c3aed;
-  --pri-soft: #eef0ff;
-  --pri-text: #4338ca;
-  --ok: #059669;
+  --pri: #0ea5e9;
+  --pri2: #0284c7;
+  --pri-soft: #e0f2fe;
+  --pri-text: #0369a1;
+  --ok: #10b981;
   --ok-soft: #e6f7f0;
+  --ok-text: #047857;
+  --navy: #0f172a;
   --warn: #b45309;
   --warn-soft: #fff3d6;
   --bad: #dc2626;
   --bad-soft: #feeceb;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
-  --hero1: #4338ca;
-  --hero2: #6d28d9;
+  --hero1: #0f172a;
+  --hero2: #0c4a6e;
 }
 
 html.dark {
-  --bg: #0a0f1d;
+  --bg: #080d1a;
   --card: #121a2e;
   --card2: #0e1526;
   --line: #233050;
   --text: #e8edf7;
   --muted: #94a3b8;
-  --pri: #818cf8;
-  --pri2: #a78bfa;
-  --pri-soft: #1c2247;
-  --pri-text: #a5b4fc;
+  --pri: #38bdf8;
+  --pri2: #0ea5e9;
+  --pri-soft: #0c2a40;
+  --pri-text: #7dd3fc;
+  --ok-text: #34d399;
+  --navy: #0b1224;
   --ok: #34d399;
   --ok-soft: #0f2e27;
   --warn: #fbbf24;
@@ -42,8 +46,8 @@ html.dark {
   --bad: #f87171;
   --bad-soft: #3a1517;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.6);
-  --hero1: #3730a3;
-  --hero2: #5b21b6;
+  --hero1: #0b1224;
+  --hero2: #075985;
 }
 
 .u-page { background: var(--bg); color: var(--text); }
@@ -62,11 +66,11 @@ html.dark {
 .u-btn:hover { filter: brightness(0.97); }
 .u-btn:active { transform: scale(0.98); }
 .u-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.u-btn.pri { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; border: 0; box-shadow: 0 8px 18px -8px rgba(79, 70, 229, 0.7); }
-.u-btn.ok { background: var(--ok); color: #fff; border: 0; }
+.u-btn.pri { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; border: 0; box-shadow: 0 8px 18px -8px rgba(14, 165, 233, 0.7); }
+.u-btn.ok { background: var(--ok); color: #fff; border: 0; box-shadow: 0 8px 18px -8px rgba(16, 185, 129, 0.7); }
 html.dark .u-btn.ok { color: #052e22; }
 .u-btn.wa { background: #16a34a; color: #fff; border: 0; }
-.u-btn.light { background: #fff; color: #3730a3; border: 0; }
+.u-btn.light { background: #fff; color: #0f172a; border: 0; }
 .u-btn.sm { height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
 .u-btn.danger { color: var(--bad); }
 .u-iconbtn { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line); display: inline-grid; place-items: center; color: var(--muted); background: var(--card); cursor: pointer; flex: none; }
@@ -79,7 +83,7 @@ html.dark .u-btn.ok { color: #052e22; }
 .u-chip.static { cursor: default; }
 .u-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .u-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.u-pill.ok { background: var(--ok-soft); color: var(--ok); }
+.u-pill.ok { background: var(--ok-soft); color: var(--ok-text, var(--ok)); }
 .u-pill.warn { background: var(--warn-soft); color: var(--warn); }
 .u-pill.gray { background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
 .u-pill.pri { background: var(--pri-soft); color: var(--pri-text); }
@@ -138,18 +142,21 @@ html.dark .u-seg > button.on, html.dark .u-seg input:checked + span { background
 .u-addon.on { border-color: var(--pri); background: var(--pri-soft); }
 
 /* ---- Panel harga (hero) ---- */
-.u-hero { border-radius: 18px; background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; padding: 20px; box-shadow: 0 16px 30px -16px rgba(67, 56, 202, 0.7); }
+.u-hero { border-radius: 18px; background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; padding: 20px; box-shadow: 0 16px 30px -16px rgba(15, 23, 42, 0.6); }
 .u-hero .price { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: #fde68a; font-variant-numeric: tabular-nums; line-height: 1.1; }
 
 /* ---- Pesan ringkas ---- */
 .u-note { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600; }
-.u-note.ok { background: var(--ok-soft); color: var(--ok); }
+.u-note.ok { background: var(--ok-soft); color: var(--ok-text, var(--ok)); }
 .u-note.warn { background: var(--warn-soft); color: var(--warn); }
 .u-note.bad { background: var(--bad-soft); color: var(--bad); }
 .u-note.info { background: var(--card2); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
 
 /* ---- Header & navigasi ---- */
-.u-hdr { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.u-hdr { position: sticky; top: 0; z-index: 40; background: var(--navy); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  --card: rgba(255, 255, 255, 0.08); --card2: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.16); --text: #f1f5f9; --muted: #94a3b8;
+  --pri-soft: #0ea5e9; --pri-text: #ffffff; --ok-soft: rgba(16, 185, 129, 0.18); --ok: #34d399; --warn-soft: rgba(251, 191, 36, 0.16); --warn: #fbbf24; --bad: #f87171; }
+.u-hdr .u-seg > button.on, .u-hdr .u-seg input:checked + span, html.dark .u-hdr .u-seg > button.on { background: #0ea5e9; color: #fff; box-shadow: none; }
 .u-logo { border-radius: 11px; }
 .u-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: flex; background: var(--card); border-top: 1px solid var(--line); padding: 4px 8px calc(6px + env(safe-area-inset-bottom)); }
 .u-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); background: transparent; border: 0; cursor: pointer; position: relative; padding: 2px 0; }

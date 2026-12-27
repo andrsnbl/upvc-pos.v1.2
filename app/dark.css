@@ -4,16 +4,16 @@
  * hasil cetak tetap terang. */
 @media screen {
   html.dark { color-scheme: dark; }
-  html.dark .bg-indigo-50:not(.nota-paper):not(.nota-paper *) { background-color: rgba(99,102,241,.13); }
   html.dark .bg-rose-50:not(.nota-paper):not(.nota-paper *) { background-color: rgba(244,63,94,.13); }
+  html.dark .bg-sky-50:not(.nota-paper):not(.nota-paper *) { background-color: rgba(14,165,233,.13); }
   html.dark .bg-slate-100:not(.nota-paper):not(.nota-paper *) { background-color: #1b2740; }
   html.dark .bg-slate-50:not(.nota-paper):not(.nota-paper *) { background-color: #0b1220; }
   html.dark .bg-slate-900:not(.nota-paper):not(.nota-paper *) { background-color: #2b3a55; }
   html.dark .bg-teal-50:not(.nota-paper):not(.nota-paper *) { background-color: rgba(20,184,166,.13); }
   html.dark .bg-white:not(.nota-paper):not(.nota-paper *) { background-color: #111a2e; }
-  html.dark .border-indigo-100:not(.nota-paper):not(.nota-paper *) { border-color: rgba(99,102,241,.22); }
   html.dark .border-rose-100:not(.nota-paper):not(.nota-paper *) { border-color: rgba(244,63,94,.22); }
   html.dark .border-rose-200:not(.nota-paper):not(.nota-paper *) { border-color: rgba(244,63,94,.35); }
+  html.dark .border-sky-100:not(.nota-paper):not(.nota-paper *) { border-color: rgba(14,165,233,.22); }
   html.dark .border-slate-100:not(.nota-paper):not(.nota-paper *) { border-color: #1a2338; }
   html.dark .border-slate-200:not(.nota-paper):not(.nota-paper *) { border-color: #263349; }
   html.dark .border-slate-200\/70:not(.nota-paper):not(.nota-paper *) { border-color: rgba(38,51,73,0.7); }
@@ -26,14 +26,14 @@
   html.dark .hover\:bg-slate-200:hover:not(.nota-paper):not(.nota-paper *) { background-color: #24324d; }
   html.dark .hover\:bg-slate-50:hover:not(.nota-paper):not(.nota-paper *) { background-color: #0b1220; }
   html.dark .hover\:bg-slate-50\/70:hover:not(.nota-paper):not(.nota-paper *) { background-color: rgba(11,18,32,0.7); }
-  html.dark .hover\:text-indigo-600:hover:not(.nota-paper):not(.nota-paper *) { color: #818cf8; }
+  html.dark .hover\:text-sky-600:hover:not(.nota-paper):not(.nota-paper *) { color: #38bdf8; }
   html.dark .hover\:text-slate-800:hover:not(.nota-paper):not(.nota-paper *) { color: #e2e8f0; }
   html.dark .hover\:text-slate-900:hover:not(.nota-paper):not(.nota-paper *) { color: #f1f5f9; }
   html.dark .text-emerald-700:not(.nota-paper):not(.nota-paper *) { color: #6ee7b7; }
-  html.dark .text-indigo-700:not(.nota-paper):not(.nota-paper *) { color: #a5b4fc; }
-  html.dark .text-indigo-900:not(.nota-paper):not(.nota-paper *) { color: #c7d2fe; }
   html.dark .text-rose-600:not(.nota-paper):not(.nota-paper *) { color: #fb7185; }
   html.dark .text-rose-700:not(.nota-paper):not(.nota-paper *) { color: #fda4af; }
+  html.dark .text-sky-700:not(.nota-paper):not(.nota-paper *) { color: #7dd3fc; }
+  html.dark .text-sky-900:not(.nota-paper):not(.nota-paper *) { color: #bae6fd; }
   html.dark .text-slate-400:not(.nota-paper):not(.nota-paper *) { color: #75849c; }
   html.dark .text-slate-500:not(.nota-paper):not(.nota-paper *) { color: #94a3b8; }
   html.dark .text-slate-600:not(.nota-paper):not(.nota-paper *) { color: #b4c0d2; }

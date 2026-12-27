@@ -19,6 +19,8 @@ const BG = {
   "slate-200": "#24324d",
   "slate-800": "#475569", // pilihan status "Penawaran" yang dipilih
   "slate-900": "#2b3a55", // toast: lebih terang dari latar agar terlihat
+  "sky-50": "rgba(14,165,233,.13)",
+  "sky-100": "rgba(14,165,233,.22)",
   "indigo-50": "rgba(99,102,241,.13)",
   "indigo-100": "rgba(99,102,241,.22)",
   "violet-50": "rgba(139,92,246,.13)",
@@ -33,6 +35,7 @@ const BG = {
 const TEXT = {
   "slate-950": "#f8fafc", "slate-900": "#f1f5f9", "slate-800": "#e2e8f0", "slate-700": "#cbd5e1",
   "slate-600": "#b4c0d2", "slate-500": "#94a3b8", "slate-400": "#75849c", "slate-300": "#475569",
+  "sky-600": "#38bdf8", "sky-700": "#7dd3fc", "sky-900": "#bae6fd",
   "indigo-600": "#818cf8", "indigo-700": "#a5b4fc", "indigo-800": "#a5b4fc", "indigo-900": "#c7d2fe",
   "violet-600": "#a78bfa", "purple-800": "#d8b4fe", "teal-700": "#5eead4",
   "emerald-600": "#34d399", "emerald-700": "#6ee7b7", "emerald-900": "#a7f3d0",
@@ -41,6 +44,7 @@ const TEXT = {
 };
 const BORDER = {
   "slate-100": "#1a2338", "slate-200": "#263349", "slate-300": "#334155", "slate-400": "#475569", "slate-800": "#94a3b8",
+  "sky-100": "rgba(14,165,233,.22)", "sky-200": "rgba(56,189,248,.35)",
   "indigo-100": "rgba(99,102,241,.22)", "indigo-200": "rgba(129,140,248,.35)",
   "rose-100": "rgba(244,63,94,.22)", "rose-200": "rgba(244,63,94,.35)", "rose-300": "rgba(244,63,94,.5)",
   "amber-200": "rgba(245,158,11,.35)", "amber-300": "rgba(245,158,11,.5)",
@@ -54,7 +58,7 @@ const KEEP = new RegExp(
   "^(?:(?:hover|focus|active|disabled|peer-checked):)*(?:" +
     [
       "text-white", "bg-transparent", "border-white/\\d+", "bg-white/15",
-      "(?:bg|border)-(?:indigo|emerald|rose|blue)-(?:[4-9]00)", "border-amber-[4-9]00", "border-slate-900",
+      "(?:bg|border)-(?:indigo|emerald|rose|blue|sky)-(?:[4-9]00)", "border-amber-[4-9]00", "border-slate-900",
       "text-(?:indigo-(?:100|200)|emerald-(?:200|300)|amber-(?:300|500))",
       "(?:from|via|to)-.+", "shadow-.+", "ring-.+", "bg-slate-(?:900|950)/\\d+", "bg-slate-950/\\d+",
       "(?:bg|text|border)-emerald-400", "hover:text-white",
