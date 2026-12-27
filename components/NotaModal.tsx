@@ -97,6 +97,7 @@ export default function NotaModal({
             <div className="text-right">
               <div className="text-[10px] font-bold uppercase text-slate-500">Tanggal</div>
               <div className="font-semibold">{sale.date}</div>
+              {sale.cashierName && <div className="text-slate-600">Kasir: {sale.cashierName}</div>}
               <div className="text-[10px] font-bold uppercase text-slate-500 mt-1">Status</div>
               <div className="font-semibold">{sale.status}</div>
             </div>

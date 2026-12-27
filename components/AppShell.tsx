@@ -4,10 +4,11 @@ import { StoreProvider, useStore } from "@/lib/store";
 import AppHeader from "./AppHeader";
 import KasirView from "./KasirView";
 import OwnerView from "./OwnerView";
+import DeviceGate from "./DeviceGate";
 import { ConfirmModal, LoginModal, Toast } from "./Modals";
 
 function Inner() {
-  const { mode, hydrated, ownerAuthed, loadError, reload } = useStore();
+  const { mode, hydrated, ownerAuthed, loadError, reload, isRemote, deviceState } = useStore();
   const showOwner = mode === "owner" && ownerAuthed;
 
   return (
@@ -38,9 +39,13 @@ function Inner() {
           {/* KasirView tetap ter-mount (hanya disembunyikan) agar keranjang,
               data pelanggan, dan input ukuran tidak hilang saat berpindah ke
               panel Owner lalu kembali. `contents` menjaga layout flex induk. */}
-          <div className={showOwner ? "hidden" : "contents"} aria-hidden={showOwner}>
-            <KasirView />
-          </div>
+          {isRemote && deviceState !== "enrolled" ? (
+            !showOwner && <DeviceGate />
+          ) : (
+            <div className={showOwner ? "hidden" : "contents"} aria-hidden={showOwner}>
+              <KasirView />
+            </div>
+          )}
           {showOwner && <OwnerView />}
         </>
       )}

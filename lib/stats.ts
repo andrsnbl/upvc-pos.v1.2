@@ -99,3 +99,17 @@ export function waNumber(phone: string): string | null {
   else if (d.startsWith("8")) d = "62" + d;
   return d.length >= 10 && d.length <= 15 ? d : null;
 }
+
+/** Omzet (DP & Lunas) dan jumlah transaksi per kasir pada periode terpilih, terbesar dulu. */
+export function omzetByCashier(sales: Sale[], period: Period, now: Date) {
+  const r = periodRanges(period, now).cur;
+  const map = new Map<string, { name: string; omzet: number; count: number }>();
+  for (const s of sales) {
+    if (!s.cashierName || !inRange(saleTime(s), r)) continue;
+    const e = map.get(s.cashierName) ?? { name: s.cashierName, omzet: 0, count: 0 };
+    e.count += 1;
+    if (isDeal(s)) e.omzet += s.grandTotal;
+    map.set(s.cashierName, e);
+  }
+  return [...map.values()].sort((a, b) => b.omzet - a.omzet || b.count - a.count);
+}

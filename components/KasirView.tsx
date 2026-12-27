@@ -8,6 +8,7 @@ import type { CartItem, Sale, SaleStatus } from "@/lib/types";
 import NotaModal from "./NotaModal";
 import Icon from "./Icon";
 import ProductArt from "./ProductArt";
+import { getLastCashier, setLastCashier } from "@/lib/device";
 
 type Filter = "Semua" | "Pintu" | "Jendela" | "Swing" | "Sliding" | "Fixed";
 const FILTERS: Filter[] = ["Semua", "Pintu", "Jendela", "Swing", "Sliding", "Fixed"];
@@ -23,7 +24,7 @@ function phoneDigits(v: string): string {
 }
 
 export default function KasirView() {
-  const { db, createSale, showToast, requestSwitchMode } = useStore();
+  const { db, createSale, showToast, requestSwitchMode, isRemote, cashiers } = useStore();
 
   const [filter, setFilter] = useState<Filter>("Semua");
   const [productId, setProductId] = useState(db.products[0]?.id ?? "");
@@ -42,6 +43,8 @@ export default function KasirView() {
   const [printSale, setPrintSale] = useState<Sale | null>(null);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [cashierId, setCashierId] = useState("");
+  const [pin, setPin] = useState("");
   const [tab, setTab] = useState<"kasir" | "keranjang">("kasir");
 
   // Pilihan yang sudah dihapus owner otomatis jatuh ke item pertama
@@ -74,6 +77,12 @@ export default function KasirView() {
   const visibleProducts = db.products.filter(
     (p) => matchFilter(p, filter) && (!needle || `${p.name} ${p.category} ${p.type} ${p.desc}`.toLowerCase().includes(needle))
   );
+
+  // Kasir terpilih: pilihan terakhir bila masih aktif; bila hanya ada satu kasir, langsung dipakai
+  const activeCashierId =
+    cashiers.find((c) => c.id === cashierId)?.id ??
+    cashiers.find((c) => c.id === getLastCashier())?.id ??
+    (cashiers.length === 1 ? cashiers[0].id : "");
 
   const phoneRequired = payStatus !== "Lunas";
   const sizeInvalid = wCm <= 0 || hCm <= 0 || wCm > MAX_DIM_CM || hCm > MAX_DIM_CM;
@@ -229,11 +238,24 @@ export default function KasirView() {
       }
     }
 
+    if (isRemote) {
+      if (!activeCashierId) {
+        showToast(cashiers.length === 0 ? "Belum ada kasir. Minta Owner menambahkan kasir." : "Pilih nama kasir terlebih dahulu.");
+        return;
+      }
+      if (!/^\d{4,6}$/.test(pin)) {
+        showToast("Masukkan PIN kasir (4–6 digit angka).");
+        return;
+      }
+    }
+
     // Nomor nota diberikan oleh penyimpanan (server/lokal) agar tidak bentrok
     setSaving(true);
-    const sale = await createSale(buildSale("", name));
+    const sale = await createSale(buildSale("", name), isRemote ? { cashierId: activeCashierId, pin } : undefined);
     setSaving(false);
+    setPin(""); // PIN tidak pernah disimpan; wajib diketik lagi di setiap transaksi
     if (!sale) return; // pesan galat sudah ditampilkan; keranjang & isian tetap utuh
+    if (isRemote) setLastCashier(activeCashierId);
 
     setCart([]);
     setCustName("");
@@ -615,6 +637,31 @@ export default function KasirView() {
                         <div className="u-note warn justify-between">
                           <span>Sisa tagihan</span>
                           <b className="u-mono">{formatRp(dpRemain)}</b>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {isRemote && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+                      <div>
+                        <label htmlFor="k-cashier" className="u-lbl">Kasir *</label>
+                        <div className="u-field sm">
+                          <select id="k-cashier" value={activeCashierId} onChange={(e) => setCashierId(e.target.value)}>
+                            <option value="" disabled>Pilih nama…</option>
+                            {cashiers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor="k-pin" className="u-lbl">PIN kasir *</label>
+                        <div className="u-field sm">
+                          <input id="k-pin" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="4–6 digit" />
+                        </div>
+                      </div>
+                      {cashiers.length === 0 && (
+                        <div className="u-note warn sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                          <Icon name="alert" size={16} /> Belum ada kasir. Owner perlu menambahkannya di menu Kasir &amp; perangkat.
                         </div>
                       )}
                     </div>

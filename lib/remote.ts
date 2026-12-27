@@ -25,6 +25,14 @@ const num = (v: unknown) => Number(v) || 0;
 
 // ---- pemetaan baris <-> objek aplikasi ---------------------------------
 
+const toSettings = (r: Row): Settings => ({
+  storeName: String(r.store_name),
+  minAreaSqm: num(r.min_area_sqm) || 1,
+  storeAddress: String(r.store_address ?? ""),
+  storePhone: String(r.store_phone ?? ""),
+  ...(isValidLogo(r.logo) ? { logo: r.logo } : {}),
+});
+
 const toProduct = (r: Row): Product => ({
   id: String(r.id),
   name: String(r.name),
@@ -65,6 +73,8 @@ export function toSale(r: Row): Sale {
     grandTotal: num(r.grand_total),
     dpPaid: num(r.dp_paid),
     items: (Array.isArray(r.items) ? r.items : []) as SaleItem[],
+    ...(r.cashier_name ? { cashierName: String(r.cashier_name) } : {}),
+    ...(r.device_name ? { deviceName: String(r.device_name) } : {}),
   };
 }
 
@@ -115,13 +125,7 @@ export async function loadMaster(): Promise<Omit<Database, "sales">> {
   if (a.error) fail("Gagal memuat aksesoris", a.error);
   if (!s.data) throw new Error("Data awal belum ada di database. Jalankan supabase/seed.sql.");
 
-  const settings: Settings = {
-    storeName: String(s.data.store_name),
-    minAreaSqm: num(s.data.min_area_sqm) || 1,
-    storeAddress: String(s.data.store_address ?? ""),
-    storePhone: String(s.data.store_phone ?? ""),
-    ...(isValidLogo(s.data.logo) ? { logo: s.data.logo } : {}),
-  };
+  const settings = toSettings(s.data);
   return {
     settings,
     products: (p.data ?? []).map(toProduct),
@@ -177,9 +181,73 @@ export async function saveSettingsRemote(s: Settings): Promise<void> {
   if (error) fail("Gagal menyimpan pengaturan", error);
 }
 
-/** Dipakai kasir: nomor nota dibuat server. Mengembalikan Sale lengkap. */
-export async function createSaleRemote(sale: Sale): Promise<Sale> {
-  const { data, error } = await getSupabase().rpc("create_sale", {
+/** Galat khusus: token perangkat tidak dikenal / sudah dicabut (kode SQL 28000). */
+export class DeviceInvalidError extends Error {
+  constructor(message = "Perangkat tidak terdaftar atau aksesnya sudah dicabut.") {
+    super(message);
+    this.name = "DeviceInvalidError";
+  }
+}
+
+function checkDevice(action: string, err: { message?: string; code?: string } | null): void {
+  if (!err) return;
+  if (err.code === "28000") throw new DeviceInvalidError(err.message);
+  fail(action, err);
+}
+
+export interface KasirBootstrap {
+  master: Omit<Database, "sales">;
+  cashiers: CashierRef[];
+  deviceName: string;
+}
+export interface CashierRef {
+  id: string;
+  name: string;
+}
+
+/** Data awal kasir lewat token perangkat (tanpa membaca tabel langsung). */
+export async function bootstrapKasir(token: string): Promise<KasirBootstrap> {
+  const { data, error } = await getSupabase().rpc("kasir_bootstrap", { p_token: token });
+  checkDevice("Gagal memuat data kasir", error);
+  const d = (data ?? {}) as Record<string, unknown>;
+  const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Row[]) : []);
+  if (!d.settings) throw new Error("Data awal belum ada di database. Jalankan supabase/seed.sql.");
+  return {
+    master: {
+      settings: toSettings(d.settings as Row),
+      products: list("products").map(toProduct),
+      colors: list("colors").map(toColor),
+      glass: list("glass").map(toGlass),
+      addons: list("addons").map(toAddon),
+    },
+    cashiers: list("cashiers").map((c) => ({ id: String(c.id), name: String(c.name) })),
+    deviceName: String((d.device as Row | undefined)?.name ?? ""),
+  };
+}
+
+/** Daftarkan perangkat dengan kode dari Owner. Mengembalikan token, atau pesan galat. */
+export async function enrollDevice(
+  code: string,
+  name: string
+): Promise<{ ok: true; token: string } | { ok: false; message: string }> {
+  const { data, error } = await getSupabase().rpc("enroll_device", { p_code: code, p_name: name });
+  if (error) fail("Gagal mendaftarkan perangkat", error);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.ok || !row.token) return { ok: false, message: String(row?.message ?? "Gagal mendaftarkan perangkat.") };
+  return { ok: true, token: String(row.token) };
+}
+
+/** Kasir menyimpan transaksi: perangkat + kasir + PIN diperiksa server; nomor nota dibuat server. */
+export async function createSaleDevice(
+  sale: Sale,
+  token: string,
+  cashierId: string,
+  pin: string
+): Promise<Sale> {
+  const { data, error } = await getSupabase().rpc("create_sale_device", {
+    p_token: token,
+    p_cashier_id: cashierId,
+    p_pin: pin,
     p_customer_name: sale.customerName,
     p_customer_phone: sale.customerPhone,
     p_status: sale.status,
@@ -188,14 +256,98 @@ export async function createSaleRemote(sale: Sale): Promise<Sale> {
     p_items: sale.items,
     p_date_label: sale.date,
   });
-  if (error) fail("Gagal menyimpan transaksi", error);
+  checkDevice("Gagal menyimpan transaksi", error);
   const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.sale_id) throw new Error("Server tidak mengembalikan nomor nota.");
+  if (!row?.ok) throw new Error(String(row?.message ?? "Gagal menyimpan transaksi."));
+  if (!row.sale_id) throw new Error("Server tidak mengembalikan nomor nota.");
   return {
     ...sale,
     id: String(row.sale_id),
     createdAt: row.sale_created_at ? String(row.sale_created_at) : sale.createdAt,
+    ...(row.cashier_name ? { cashierName: String(row.cashier_name) } : {}),
+    ...(row.device_name ? { deviceName: String(row.device_name) } : {}),
   };
+}
+
+// ---- Owner: kasir & perangkat ----------------------------------------------
+
+export interface CashierRow {
+  id: string;
+  name: string;
+  active: boolean;
+  locked: boolean;
+  createdAt: string;
+}
+export interface DeviceRow {
+  id: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+export async function ownerListCashiers(): Promise<CashierRow[]> {
+  const { data, error } = await getSupabase().rpc("owner_list_cashiers");
+  if (error) fail("Gagal memuat kasir", error);
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    active: r.active === true,
+    locked: r.locked === true,
+    createdAt: String(r.created_at),
+  }));
+}
+
+export async function ownerSaveCashier(
+  id: string | null,
+  name: string,
+  pin: string | null,
+  active: boolean
+): Promise<void> {
+  const { error } = await getSupabase().rpc("owner_save_cashier", {
+    p_id: id,
+    p_name: name,
+    p_pin: pin,
+    p_active: active,
+  });
+  if (error) fail("Gagal menyimpan kasir", error);
+}
+
+export async function ownerListDevices(): Promise<DeviceRow[]> {
+  const { data, error } = await getSupabase().rpc("owner_list_devices");
+  if (error) fail("Gagal memuat perangkat", error);
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    active: r.active === true,
+    createdAt: String(r.created_at),
+    lastSeenAt: r.last_seen_at ? String(r.last_seen_at) : null,
+  }));
+}
+
+export async function ownerSetDeviceActive(id: string, active: boolean): Promise<void> {
+  const { error } = await getSupabase().rpc("owner_set_device_active", { p_id: id, p_active: active });
+  if (error) fail("Gagal mengubah akses perangkat", error);
+}
+
+export async function ownerDeleteDevice(id: string): Promise<void> {
+  const { error } = await getSupabase().rpc("owner_delete_device", { p_id: id });
+  if (error) fail("Gagal menghapus perangkat", error);
+}
+
+export async function ownerCreateEnrollCode(): Promise<{ code: string; expiresAt: string }> {
+  const { data, error } = await getSupabase().rpc("owner_create_enroll_code");
+  if (error) fail("Gagal membuat kode", error);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.code) throw new Error("Server tidak mengembalikan kode.");
+  return { code: String(row.code), expiresAt: String(row.expires_at) };
+}
+
+/** Owner mendaftarkan perangkat yang sedang dipakai (tanpa kode). Mengembalikan token. */
+export async function ownerRegisterDevice(name: string): Promise<string> {
+  const { data, error } = await getSupabase().rpc("owner_register_device", { p_name: name });
+  if (error) fail("Gagal mendaftarkan perangkat", error);
+  return String(data);
 }
 
 export async function markPaidRemote(id: string, grandTotal: number): Promise<void> {

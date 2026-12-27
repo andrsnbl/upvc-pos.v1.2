@@ -148,6 +148,8 @@ function toSale(v: unknown, i: number): Sale {
     status: v.status as Sale["status"],
     grandTotal: v.grandTotal as number,
     dpPaid: v.dpPaid as number,
+    ...(isStr(v.cashierName) && v.cashierName.trim() ? { cashierName: v.cashierName.trim().slice(0, 60) } : {}),
+    ...(isStr(v.deviceName) && v.deviceName.trim() ? { deviceName: v.deviceName.trim().slice(0, 60) } : {}),
     items: (v.items as unknown[]).map((it) => toSaleItem(it, id)),
   };
 }

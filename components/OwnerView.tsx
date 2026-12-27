@@ -10,13 +10,14 @@ import Logo from "./Logo";
 import { backupFileName, buildBackup, parseBackup } from "@/lib/backup";
 import type { CrudEntity, Sale } from "@/lib/types";
 import CrudModal from "./CrudModal";
+import StaffPanel from "./StaffPanel";
 import NotaModal from "./NotaModal";
 import { PasswordInput } from "./Modals";
 import Icon, { type IconName } from "./Icon";
-import { daysAgo, dailyOmzet, periodStats, remainingOf, saleTime, waNumber, type Period } from "@/lib/stats";
+import { daysAgo, dailyOmzet, omzetByCashier, periodStats, remainingOf, saleTime, waNumber, type Period } from "@/lib/stats";
 import { ModalShell, btnGhost, btnPrimary, card, inputCls, labelCls } from "./ui";
 
-type Tab = "overview" | "sales" | "products" | "colors" | "glass" | "addons" | "settings";
+type Tab = "overview" | "sales" | "products" | "colors" | "glass" | "addons" | "staff" | "settings";
 
 const NAV: { group: string; items: { key: Tab; label: string; icon: IconName }[] }[] = [
   { group: "", items: [
@@ -30,6 +31,7 @@ const NAV: { group: string; items: { key: Tab; label: string; icon: IconName }[]
     { key: "addons", label: "Aksesoris & jasa", icon: "wrench" },
   ] },
   { group: "SISTEM", items: [
+    { key: "staff", label: "Kasir & perangkat", icon: "user" },
     { key: "settings", label: "Pengaturan & cadangan", icon: "settings" },
   ] },
 ];
@@ -97,6 +99,7 @@ export default function OwnerView() {
   const now = new Date();
   const stats = periodStats(db.sales, period, now);
   const daily = dailyOmzet(db.sales, 14, now);
+  const perCashier = omzetByCashier(db.sales, period, now);
   const dailyMax = Math.max(1, ...daily.map((d) => d.total));
   const totalReceivable = db.sales.reduce((sum, s) => sum + remainingOf(s), 0);
   const dueList = db.sales
@@ -368,6 +371,24 @@ export default function OwnerView() {
                 </div>
               </section>
 
+              {perCashier.length > 0 && (
+                <section className="u-card p-4 sm:p-5 space-y-3 xl:col-span-2" aria-label="Omzet per kasir">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="u-h2">Omzet per kasir</h2>
+                    <span className="text-[11.5px] u-muted">Periode terpilih</span>
+                  </div>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                    {perCashier.map((c) => (
+                      <li key={c.name} className="p-3 rounded-xl" style={{ background: "var(--card2)", border: "1px solid var(--line)" }}>
+                        <div className="font-bold text-[13.5px] truncate">{c.name}</div>
+                        <div className="font-extrabold text-[15px] u-mono">{formatRp(c.omzet)}</div>
+                        <div className="text-[11.5px] u-muted">{c.count} transaksi</div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <section className="u-card p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="u-h2">Perlu ditagih</h2>
@@ -400,6 +421,8 @@ export default function OwnerView() {
             </div>
           </>
         )}
+
+        {tab === "staff" && <StaffPanel />}
 
         {/* PRODUK */}
         {tab === "products" && (
@@ -506,11 +529,11 @@ export default function OwnerView() {
             <div className="overflow-x-auto rounded-xl" style={{ border: "1px solid var(--line)" }}>
               <table className="u-table">
                 <thead>
-                  <tr><th>No. Nota</th><th>Pelanggan</th><th>Status</th><th className="r">Total</th><th className="r">Sisa tagihan</th><th aria-label="Aksi" /></tr>
+                  <tr><th>No. Nota</th><th>Pelanggan</th><th>Kasir</th><th>Status</th><th className="r">Total</th><th className="r">Sisa tagihan</th><th aria-label="Aksi" /></tr>
                 </thead>
                 <tbody>
                   {filteredSales.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center u-muted" style={{ padding: 40 }}>Belum ada data transaksi yang cocok.</td></tr>
+                    <tr><td colSpan={7} className="text-center u-muted" style={{ padding: 40 }}>Belum ada data transaksi yang cocok.</td></tr>
                   ) : (
                     filteredSales.map((s) => {
                       const remaining = remainingOf(s);
@@ -523,6 +546,9 @@ export default function OwnerView() {
                           <td>
                             <div className="font-semibold">{s.customerName}</div>
                             <div className="text-[11px] u-muted">{s.customerPhone} · {s.items.length} item</div>
+                          </td>
+                          <td className="text-[12.5px]">
+                            {s.cashierName ? <><div className="font-semibold">{s.cashierName}</div>{s.deviceName && <div className="text-[11px] u-muted">{s.deviceName}</div>}</> : <span className="u-muted">—</span>}
                           </td>
                           <td><span className={`u-pill ${s.status === "Lunas" ? "ok" : s.status === "DP" ? "warn" : "gray"}`}>{s.status}</span></td>
                           <td className="r font-bold u-mono whitespace-nowrap">{formatRp(s.grandTotal)}</td>
@@ -781,6 +807,13 @@ function SaleDrawer({ sale: s, now, onClose, onPrint, onPaid, onRemind, onDelete
             <div className="font-bold text-sm">{s.customerName}</div>
             <div className="text-xs u-muted">{s.customerPhone}</div>
           </div>
+          {s.cashierName && (
+            <div>
+              <span className="u-lbl">Dibuat oleh</span>
+              <div className="font-bold text-sm">{s.cashierName}</div>
+              {s.deviceName && <div className="text-xs u-muted">Perangkat: {s.deviceName}</div>}
+            </div>
+          )}
 
           <div className="space-y-2">
             <span className="u-lbl">Item ({s.items.length})</span>

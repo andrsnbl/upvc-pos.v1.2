@@ -7,7 +7,8 @@ perangkat) dan di-host di **Vercel**. Untuk deploy ke VPS tanpa database, lihat 
 
 | Pihak | Boleh | Tidak boleh |
 |---|---|---|
-| **Kasir** (tanpa login) | Membaca harga & master data, membuat transaksi (nomor nota dibuat server) | Membaca riwayat transaksi, mengubah harga, menghapus apa pun |
+| **Kasir** (perangkat terdaftar + PIN pribadi) | Membaca harga & master data, membuat transaksi (nomor nota dibuat server; nama kasir & perangkat tercatat) | Membaca riwayat transaksi, mengubah harga, menghapus apa pun |
+| **Perangkat tak terdaftar / dicabut** | Hanya layar "Daftarkan perangkat" | Membaca harga atau menyimpan transaksi |
 | **Owner** (login Supabase Auth) | Semuanya: master data, riwayat, pengaturan, cadangan | n/a |
 
 Aturan itu dijaga **di database (RLS)**, bukan di tampilan. Kunci `anon` yang ada di browser
@@ -41,8 +42,28 @@ Bila tiga variabel lingkungan Supabase kosong, aplikasi otomatis memakai mode la
    Ini membatasi fungsi pembuat transaksi kasir: ukuran data, maksimal 20 transaksi/menit
    (300/jam) untuk seluruh toko, dan total tagihan harus sama dengan jumlah item.
 
-Hasil: tabel `settings, products, colors, glass, addons, sales, owners`, fungsi `create_sale`,
+6. Query baru lagi: salin isi `supabase/migrations/20261226000000_cashier_device_access.sql`, **Run**.
+   Ini menutup akses anonim dan menambah **kasir ber-PIN** + **perangkat terdaftar**
+   (tabel `cashiers`, `devices`, `enroll_codes`; kolom pembuat pada `sales`). Setelah ini kasir
+   tidak bisa lagi membaca harga atau menyimpan transaksi tanpa perangkat terdaftar dan PIN.
+   Jalankan langkah ini **bersamaan dengan deploy versi aplikasi terbaru** (versi lama
+   tidak kompatibel). Aman dijalankan ulang.
+
+Hasil: tabel `settings, products, colors, glass, addons, sales, owners, cashiers, devices,
+enroll_codes`, fungsi `create_sale_device`, `enroll_device`, `kasir_bootstrap`, `owner_*`,
 `replace_all_data`, `is_owner`, dan seluruh kebijakan RLS.
+
+### A2b. Menyiapkan kasir dan perangkat (setelah migrasi 6)
+
+1. Login Owner > menu **Kasir & perangkat** > **Tambah kasir** (nama + PIN 4-6 digit) untuk tiap kasir.
+2. Di tablet/HP kasir: buka alamat situs. Muncul layar **Daftarkan perangkat kasir**.
+3. Di panel Owner klik **Buat kode pendaftaran** (berlaku 10 menit, sekali pakai), masukkan kode itu
+   di perangkat kasir beserta nama perangkat (mis. "Tablet Kasir 1").
+4. Perangkat Owner sendiri bisa didaftarkan tanpa kode: login Owner, buka tab Kasir, lalu
+   **Daftarkan perangkat ini**.
+5. Setiap menyimpan transaksi, kasir memilih nama dan mengetik PIN. 5 PIN salah mengunci kasir
+   5 menit (Owner bisa membuka dengan mengganti PIN). Perangkat hilang? **Cabut akses** di panel Owner.
+
 
 ### A3. Buat akun Owner
 1. **Authentication** > **Users** > **Add user** > **Create new user**.
@@ -144,11 +165,14 @@ nomor tertinggi yang ada.
 
 ## Keamanan dan batasan (baca)
 
-- **Siapa pun yang punya alamat situs bisa membuat transaksi** (itu fungsi kasir tanpa login).
-  Mereka tidak bisa membaca atau mengubah apa pun, tetapi bisa membanjiri riwayat dengan
-  transaksi palsu. Owner bisa menghapusnya. Bila ini jadi masalah: jaga kerahasiaan alamat,
-  pakai domain yang tidak mudah ditebak, atau minta saya menambahkan login kasir (kasir hanya
-  boleh menambah transaksi).
+- **Kasir dikendalikan perangkat terdaftar + PIN.** Token perangkat disimpan di browser perangkat
+  itu (di database hanya hash). Ia pengenal, bukan kunci yang terikat perangkat keras: isi browser
+  yang disalin bisa dipakai, karena itu setiap transaksi tetap butuh PIN dan Owner bisa mencabut
+  perangkat kapan saja. Nama kasir pada transaksi berasal dari akun yang PIN-nya benar; satu PIN
+  untuk satu orang, jangan dibagi. PIN disimpan sebagai hash bcrypt; PIN 4-6 digit pendek, jadi
+  kunci 5 menit setelah 5 kali salah menjadi pengamannya.
+- Pembatasan 20 transaksi/menit berlaku untuk seluruh toko. Perangkat terdaftar yang rusak/dicuri
+  bisa menghabiskannya sampai dicabut.
 - **Harga tidak dihitung ulang di server.** Server memeriksa bentuk dan konsistensi data
   (status, DP, total ≥ 0), tetapi menerima harga yang dikirim aplikasi. Pembuatan transaksi palsu
   dengan harga ganjil secara teknis mungkin oleh orang yang paham; keamanan **data** tetap terjaga.

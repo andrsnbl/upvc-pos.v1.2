@@ -14,6 +14,7 @@ import { nextInvoiceId } from "./invoice";
 import { isValidLogo } from "./image";
 import { OWNER_EMAIL, getSupabase, isSupabaseConfigured } from "./supabase";
 import * as remote from "./remote";
+import { clearDeviceToken, getDeviceToken, setDeviceToken } from "./device";
 import {
   clearLoginFailures,
   getLockUntil,
@@ -36,6 +37,11 @@ import type {
 } from "./types";
 
 type Mode = "kasir" | "owner";
+export type DeviceState = "checking" | "enrolled" | "none";
+export interface CashierRef {
+  id: string;
+  name: string;
+}
 
 interface ConfirmState {
   title: string;
@@ -50,6 +56,14 @@ interface StoreCtx {
   /** Pesan galat bila data awal gagal dimuat dari server. */
   loadError: string | null;
   reload: () => void;
+  // Perangkat kasir (hanya mode Supabase)
+  deviceState: DeviceState;
+  deviceName: string;
+  cashiers: CashierRef[];
+  /** Daftarkan perangkat ini dengan kode dari Owner. */
+  enrollDevice: (code: string, name: string) => Promise<{ ok: boolean; message: string }>;
+  /** Owner mendaftarkan perangkat yang sedang dipakai, tanpa kode. */
+  ownerRegisterDevice: (name: string) => Promise<boolean>;
   db: Database;
   mode: Mode;
   requestSwitchMode: (m: Mode) => void;
@@ -73,7 +87,7 @@ interface StoreCtx {
 
   // Penjualan
   /** Simpan transaksi baru; mengembalikan transaksi dengan nomor nota final, atau null bila gagal. */
-  createSale: (sale: Sale) => Promise<Sale | null>;
+  createSale: (sale: Sale, auth?: { cashierId: string; pin: string }) => Promise<Sale | null>;
   markSaleAsPaid: (id: string) => void;
   deleteSale: (id: string) => void;
 
@@ -172,6 +186,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ownerAuthed, setOwnerAuthed] = useState(false);
   const [hasPassword, setHasPassword] = useState(REMOTE);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [deviceState, setDeviceState] = useState<DeviceState>(REMOTE ? "checking" : "enrolled");
+  const [deviceName, setDeviceName] = useState("");
+  const [cashiers, setCashiers] = useState<CashierRef[]>([]);
+  const tokenRef = useRef<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,19 +201,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
-  // Muat ulang dari server (mode Supabase): master data, dan transaksi bila owner.
+  const dropDevice = useCallback(() => {
+    clearDeviceToken();
+    tokenRef.current = null;
+    setDeviceState("none");
+    setDeviceName("");
+    setCashiers([]);
+  }, []);
+
+  // Muat ulang dari server (mode Supabase). Owner membaca tabel (RLS); kasir lewat token perangkat.
   const reload = useCallback(async () => {
     if (!REMOTE) return;
     try {
-      const master = await remote.loadMaster();
-      const sales = ownerRef.current ? await remote.loadSales() : [];
-      setDb({ ...master, sales });
+      if (ownerRef.current) {
+        const [master, sales] = await Promise.all([remote.loadMaster(), remote.loadSales()]);
+        let list: CashierRef[] = [];
+        try {
+          list = (await remote.ownerListCashiers()).filter((c) => c.active).map((c) => ({ id: c.id, name: c.name }));
+        } catch {
+          /* daftar kasir tidak kritis untuk panel Owner */
+        }
+        setCashiers(list);
+        setDb({ ...master, sales });
+        setDeviceState(tokenRef.current ? "enrolled" : "none");
+      } else if (tokenRef.current) {
+        const b = await remote.bootstrapKasir(tokenRef.current);
+        setDb({ ...b.master, sales: [] });
+        setCashiers(b.cashiers);
+        setDeviceName(b.deviceName);
+        setDeviceState("enrolled");
+      } else {
+        setDeviceState("none");
+      }
       setLoadError(null);
     } catch (e) {
+      if (e instanceof remote.DeviceInvalidError) {
+        dropDevice();
+        setLoadError(null);
+        return;
+      }
       console.warn(e);
       setLoadError(errText(e));
     }
-  }, []);
+  }, [dropDevice]);
   const reloadVoid = useCallback(() => {
     void reload();
   }, [reload]);
@@ -225,6 +273,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     let cancelled = false;
+    tokenRef.current = getDeviceToken();
     (async () => {
       let owner = false;
       try {
@@ -245,6 +294,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setOwnerAuthed(false);
         setMode("kasir");
         setDb((d) => ({ ...d, sales: [] }));
+        void reload();
       }
     });
     return () => {
@@ -329,12 +379,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (ok) {
         clearLoginFailures();
         if (REMOTE) {
-          try {
-            const sales = await remote.loadSales();
-            setDb((d) => ({ ...d, sales }));
-          } catch (e) {
-            showToast(errText(e), 6000);
-          }
+          ownerRef.current = true; // dari sini reload() membaca sebagai Owner
+          await reload();
         }
         finishLogin();
         showToast("Selamat datang, Owner.");
@@ -343,7 +389,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return ok;
     },
-    [finishLogin, showToast]
+    [finishLogin, reload, showToast]
   );
 
   const setupOwner = useCallback(
@@ -391,8 +437,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ownerRef.current = false;
     setOwnerAuthed(false);
     setMode("kasir");
+    if (REMOTE) void reload();
     showToast("Anda telah keluar dari mode Owner.");
-  }, [showToast]);
+  }, [reload, showToast]);
+
+  const enrollDevice = useCallback<StoreCtx["enrollDevice"]>(
+    async (code, name) => {
+      try {
+        const r = await remote.enrollDevice(code, name);
+        if (!r.ok) return { ok: false, message: r.message };
+        setDeviceToken(r.token);
+        tokenRef.current = r.token;
+        await reload();
+        showToast("Perangkat berhasil didaftarkan.");
+        return { ok: true, message: "ok" };
+      } catch (e) {
+        return { ok: false, message: errText(e) };
+      }
+    },
+    [reload, showToast]
+  );
+
+  const ownerRegisterDevice = useCallback(
+    async (name: string) => {
+      try {
+        const token = await remote.ownerRegisterDevice(name);
+        setDeviceToken(token);
+        tokenRef.current = token;
+        await reload();
+        showToast("Perangkat ini terdaftar sebagai perangkat kasir.");
+        return true;
+      } catch (e) {
+        showToast(errText(e), 6000);
+        return false;
+      }
+    },
+    [reload, showToast]
+  );
 
   const saveEntity = useCallback<StoreCtx["saveEntity"]>(
     (entity, payload, isEdit) => {
@@ -446,13 +527,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const createSale = useCallback(
-    async (sale: Sale): Promise<Sale | null> => {
+    async (sale: Sale, auth?: { cashierId: string; pin: string }): Promise<Sale | null> => {
       if (REMOTE) {
+        const token = tokenRef.current;
+        if (!token || !auth) {
+          showToast("Perangkat belum terdaftar atau kasir belum dipilih.", 6000);
+          return null;
+        }
         try {
-          const saved = await remote.createSaleRemote(sale);
+          const saved = await remote.createSaleDevice(sale, token, auth.cashierId, auth.pin);
           if (ownerRef.current) setDb((d) => ({ ...d, sales: [saved, ...d.sales] }));
           return saved;
         } catch (e) {
+          if (e instanceof remote.DeviceInvalidError) {
+            dropDevice();
+            showToast(e.message, 8000);
+            return null;
+          }
           showToast(errText(e), 7000);
           return null;
         }
@@ -461,7 +552,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDb((d) => ({ ...d, sales: [saved, ...d.sales] }));
       return saved;
     },
-    [db.sales, showToast]
+    [db.sales, dropDevice, showToast]
   );
 
   const markSaleAsPaid = useCallback(
@@ -593,6 +684,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       isRemote: REMOTE,
       loadError,
       reload: reloadVoid,
+      deviceState,
+      deviceName,
+      cashiers,
+      enrollDevice,
+      ownerRegisterDevice,
       db,
       mode,
       requestSwitchMode,
@@ -621,7 +717,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       closeConfirm,
     }),
     [
-      hydrated, loadError, reloadVoid, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
+      hydrated, loadError, reloadVoid, deviceState, deviceName, cashiers, enrollDevice, ownerRegisterDevice, db, mode, requestSwitchMode, ownerAuthed, hasPassword,
       loginOpen, loginOwner, setupOwner, changeOwnerPassword, logoutOwner,
       saveEntity, deleteEntity, createSale, markSaleAsPaid,
       deleteSale, saveSettings, setLogo, resetDemo, clearSales, restoreBackup, toast, showToast,

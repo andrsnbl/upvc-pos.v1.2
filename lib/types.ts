@@ -61,6 +61,9 @@ export interface Sale {
   grandTotal: number;
   dpPaid: number;
   items: SaleItem[];
+  /** Nama kasir & perangkat pembuat transaksi (hanya mode Supabase). */
+  cashierName?: string;
+  deviceName?: string;
 }
 
 export interface Settings {
