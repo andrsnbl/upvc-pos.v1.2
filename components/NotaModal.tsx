@@ -68,25 +68,25 @@ export default function NotaModal({
         </div>
 
         {/* Kertas nota */}
-        <div className="nota-paper bg-white text-slate-900 rounded-xl border border-slate-300 shadow-sm p-6 sm:p-8 text-[12px] leading-relaxed">
+        <div className="nota-paper bg-white text-slate-900 rounded-xl border border-slate-300 shadow-sm p-4 sm:p-8 text-[11px] sm:text-[12px] leading-relaxed">
           {/* Kop */}
-          <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4 border-b-2 border-slate-900 pb-3">
             <div className="flex items-start gap-3 min-w-0">
               {logo && <Logo logo={logo} name={storeName} className="w-14 h-14 shrink-0 !border-0 !rounded-md" />}
               <div className="min-w-0">
-                <h1 className="text-lg font-extrabold uppercase tracking-wide">{storeName}</h1>
+                <h1 className="text-base sm:text-lg font-extrabold uppercase tracking-wide break-words">{storeName}</h1>
                 {storeAddress && <p className="text-slate-600">{storeAddress}</p>}
                 {storePhone && <p className="text-slate-600">Telp/WA: {storePhone}</p>}
               </div>
             </div>
-            <div className="text-right shrink-0">
+            <div className="sm:text-right sm:shrink-0">
               <div className="text-sm font-extrabold">{TITLE[sale.status]}</div>
               <div className="font-mono font-bold">{isDraft ? "Belum disimpan" : sale.id}</div>
             </div>
           </div>
 
           {/* Info pelanggan */}
-          <div className="grid grid-cols-2 gap-4 py-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 py-3">
             <div>
               <div className="text-[10px] font-bold uppercase text-slate-500">Kepada Yth.</div>
               <div className="font-bold text-sm">{sale.customerName || "Pelanggan"}</div>
@@ -104,23 +104,27 @@ export default function NotaModal({
           </div>
 
           {/* Tabel item */}
-          <table className="w-full border-collapse">
+          <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full border-collapse text-[10.5px] sm:text-[12px]">
             <thead>
               <tr className="bg-slate-100 text-left text-[10px] uppercase">
-                <th className="border border-slate-300 px-2 py-1.5 w-8 text-center">No</th>
-                <th className="border border-slate-300 px-2 py-1.5">Deskripsi</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-center">Ukuran</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-center w-10">Qty</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-right">Harga Satuan</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-right">Jumlah</th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5 w-6 sm:w-8 text-center">No</th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5">Deskripsi</th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5 text-center hidden sm:table-cell">Ukuran</th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5 text-center w-10">Qty</th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5 text-right">Harga<span className="hidden sm:inline"> Satuan</span></th>
+                <th className="border border-slate-300 px-1 sm:px-2 py-1.5 text-right">Jumlah</th>
               </tr>
             </thead>
             <tbody>
               {sale.items.map((it, idx) => (
                 <tr key={idx} className="align-top">
-                  <td className="border border-slate-300 px-2 py-1.5 text-center">{idx + 1}</td>
-                  <td className="border border-slate-300 px-2 py-1.5">
-                    <div className="font-bold">{it.productName}</div>
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5 text-center">{idx + 1}</td>
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5">
+                    <div className="font-bold min-w-[80px]">{it.productName}</div>
+                    <div className="sm:hidden text-[11px] font-semibold">
+                      {it.widthCm}×{it.heightCm} cm ({Number(it.billedArea).toFixed(2)} m²)
+                    </div>
                     <div className="text-[11px] text-slate-600">
                       Warna: {it.colorName} • Kaca: {it.glassName}
                     </div>
@@ -128,17 +132,18 @@ export default function NotaModal({
                       <div className="text-[11px] text-slate-600">Tambahan: {it.addonsSummary}</div>
                     )}
                   </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-center whitespace-nowrap">
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5 text-center whitespace-nowrap hidden sm:table-cell">
                     {it.widthCm}×{it.heightCm} cm
                     <div className="text-[10px] text-slate-500">({Number(it.billedArea).toFixed(2)} m²)</div>
                   </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-center">{it.qty}</td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-right whitespace-nowrap">{formatRp(it.unitPrice)}</td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-right font-bold whitespace-nowrap">{formatRp(it.subtotal)}</td>
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5 text-center">{it.qty}</td>
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5 text-right whitespace-nowrap text-[10px] sm:text-[12px]">{formatRp(it.unitPrice)}</td>
+                  <td className="border border-slate-300 px-1 sm:px-2 py-1.5 text-right font-bold whitespace-nowrap text-[10px] sm:text-[12px]">{formatRp(it.subtotal)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
 
           {/* Total */}
           <div className="avoid-break flex justify-end pt-3">
