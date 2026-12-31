@@ -218,3 +218,10 @@ html.dark .u-seg > button.on, html.dark .u-seg input:checked + span { background
   .u-btn.lg\:inline-flex { display: inline-flex; }
   .u-nav, .u-bar { display: none; }
 }
+
+/* ---- Skeleton (layar kerangka saat data dimuat) ---- */
+.u-sk { background: linear-gradient(90deg, var(--line) 0%, color-mix(in srgb, var(--line) 45%, var(--card)) 50%, var(--line) 100%); background-size: 200% 100%; animation: u-shimmer 1.4s ease-in-out infinite; border-radius: 8px; }
+.u-sk.dark { background: rgba(255, 255, 255, 0.12); animation: u-pulse 1.4s ease-in-out infinite; }
+@keyframes u-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes u-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .u-sk, .u-sk.dark { animation: none; } }

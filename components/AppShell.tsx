@@ -5,6 +5,7 @@ import AppHeader from "./AppHeader";
 import KasirView from "./KasirView";
 import OwnerView from "./OwnerView";
 import DeviceGate from "./DeviceGate";
+import AppSkeleton from "./AppSkeleton";
 import { ConfirmModal, LoginModal, Toast } from "./Modals";
 
 function Inner() {
@@ -15,9 +16,7 @@ function Inner() {
     <>
       <AppHeader />
       {!hydrated ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
-          Memuat data toko…
-        </div>
+        <AppSkeleton />
       ) : loadError ? (
         // Jangan tampilkan kalkulator dengan data bawaan: harganya bisa keliru.
         <div className="flex-1 flex items-center justify-center px-4">

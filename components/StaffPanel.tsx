@@ -180,7 +180,7 @@ export default function StaffPanel() {
           )}
 
           {loading ? (
-            <p className="text-sm u-muted">Memuat…</p>
+            <div className="space-y-2" role="status" aria-busy="true"><span className="sr-only">Memuat…</span><div className="u-sk" style={{ height: 44 }} /><div className="u-sk" style={{ height: 44 }} /></div>
           ) : cashiers.length === 0 ? (
             <div className="u-note warn"><Icon name="alert" size={16} /> Belum ada kasir. Tambahkan minimal satu agar transaksi bisa disimpan.</div>
           ) : (
@@ -219,7 +219,7 @@ export default function StaffPanel() {
           )}
 
           {loading ? (
-            <p className="text-sm u-muted">Memuat…</p>
+            <div className="space-y-2" role="status" aria-busy="true"><span className="sr-only">Memuat…</span><div className="u-sk" style={{ height: 44 }} /><div className="u-sk" style={{ height: 44 }} /></div>
           ) : devices.length === 0 ? (
             <div className="u-note info"><Icon name="info" size={16} /> Belum ada perangkat. Buat kode lalu masukkan di tablet/HP kasir, atau daftarkan perangkat ini dari menu Kasir.</div>
           ) : (
